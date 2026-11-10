@@ -64,17 +64,18 @@ Network diagnostics and IP intelligence:
 - **Lookup History**: Local browser audit log of previous queries (`localStorage`).
 
 ### [Link Tools](https://link.corpberry.com) (`link.corpberry.com`)
-11 utilities for link hygiene, redirection tracing, and cache debugging:
-- **Clean Trackers**: Strips marketing parameters (`utm_*`, `fbclid`, `gclid`) and unwraps Outlook Safelinks.
-- **Redirect Tracer**: Follows HTTP redirect chains, measures per-hop latency, and checks HSTS upgrade policies.
-- **HTTP Headers & Cache**: Validates RFC 9111 cache control headers, stale directives, and security headers.
-- **URL Parameter Diff**: Compares query strings between two URLs side-by-side.
-- **Link Extractor**: Discovers, categorizes, and validates hyperlinks from any webpage.
-- **UTM Campaign Builder**: Standardized marketing link creator with preset taxonomy.
-- **cURL Converter**: Converts web requests into copy-pasteable terminal commands.
-- **URL Percent Encoding**: RFC 3986 encoding and decoding utilities.
-- **RFC 3986 Reference**: Quick reference of reserved, unreserved, and sub-delimiter characters.
-- **Link Shortener**: Lightweight self-hosted short links with automatic TTL expiration.
+11 utilities for URL inspection, link hygiene, redirection tracing, cache auditing, and short links:
+- **URL Inspector**: Decomposes URLs into scheme, host, IDN/punycode, path segments, and ordered parameters with typed values and nested ladders.
+- **Clean Trackers & Unwrap**: Strips tracking parameters (`utm_*`, `fbclid`, `gclid`) and unwraps SafeLinks, Proofpoint URL Defense, and AMP without network requests.
+- **Redirect Tracer**: Follows HTTP redirect chains hop-by-hop, measures latency, inspects cookies, detects meta/JS redirects and bot challenges.
+- **HTTP Headers & Cache**: Analyzes HTTP response headers for RFC 9111 caching (browser & CDN TTL) and security posture (CSP, HSTS, COOP/COEP, cookie prefixes).
+- **URL Diff**: Compares two URLs side-by-side, detailing added, removed, changed, or moved parameters.
+- **Link Extractor**: Discovers, deduplicates, and counts links from pasted HTML, Markdown, or raw text with anchor text.
+- **UTM Campaign Builder**: Standardized campaign link creator with taxonomy validation and hygiene checks.
+- **cURL Converter**: Two-way converter: turns URLs into safe cURL commands or parses pasted cURL commands.
+- **URL Percent Encoding**: RFC 3986 encoding and decoding utilities for path vs. query vs. Base64/JWT.
+- **RFC 3986 Reference**: Quick reference of reserved, unreserved, and sub-delimiter characters across URI components.
+- **Link Shortener**: Key-gated short link creation and console with TTL expiration and high-performance redirect resolver.
 
 ### [Mail Tools](https://mail.corpberry.com) (`mail.corpberry.com`)
 Email deliverability and forensic diagnostics with server-side audits and client-side WebAssembly execution (reports and headers never leave your machine):
