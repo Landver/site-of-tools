@@ -1,172 +1,181 @@
-# Link Tools (`link.corpberry.com`) — documentation & architecture
+# Link Tools (`link.corpberry.com`)
 
-**Status: shipped & maintained.** `tools/linktools/` implements the full suite of
-URL tools on one subdomain, switched by sub-nav, in the same shape as
-[`iptools`](../../iptools/docs/README.md) and
-[`dnstools`](../../dnstools/docs/README.md).
+URL tools on one subdomain, switched by sub-nav. Named "Link Tools", not "URL
+Shortener": the flagship page takes a URL apart and shortens nothing.
 
-Decisions 1–4 below were taken during the build and are recorded in
-[`08` §Decisions](08-delivery-plan.md#decisions).
+- **Inspect**: a URL taken apart. Scheme, host (IDN both ways), port, path
+  segments, and the query as an ordered key/value table: percent-decoded,
+  repeated keys kept, delimited lists split with the delimiter named, nested
+  encodings unwrapped. Values are editable and the URL rebuilds.
+- **Clean**: strips tracking parameters against a curated rule table, unwraps
+  SafeLinks/urldefense-style wrappers, and names every parameter removed and
+  the rule that removed it. The rule table has its own page.
+- **Headers**: caching (RFC 9111, browser vs CDN TTL), security headers and
+  cookie audit, from a live probe or pasted headers.
+- **Trace**: follows a redirect chain hop by hop without a browser.
+- **Diff**, **cURL** (URL to curl and back), **Extract** (links out of pasted
+  text), **UTM** builder, **Encode** playground, **Encoding** reference.
+- **Short**: key-gated aliases served at `/s/<code>`.
+- A browser extension that adds Copy Short Link and Copy Clean Link to the
+  right-click menu: `tools/linktools/extension/README.md`.
 
-Named "Link Tools", not "URL Shortener", for the same reason DNS Tools isn't called
-"DNS Lookup": shortening is one of the features, and the flagship page — taking a
-URL apart — isn't shortening at all.
+## Routes
 
-## Shipped features
+`Register` and `SitemapPages` in `handler.go`. Every page serves HTML to a
+browser, a fragment to htmx and JSON to anything else, from one URL. A bare hit
+is the empty form to a browser and `400` to JSON. A dependency switched off
+(no tracer, no store, no key) answers `503`. `/s/:code` is the one route that
+is never negotiated: it redirects every caller, JSON clients included.
 
-| Page | What it does | Network? | State? |
-|---|---|---|---|
-| **Inspect** (`/`) | A URL taken apart: scheme, host (IDN both ways), port, path segments, and the query decomposed into an ordered key/value table with percent-decoding, repeated keys kept visible, **delimited lists split and the delimiter named**, and nested encodings unwrapped. Values are editable and the URL rebuilds | none | none |
-| **Clean** (`/clean`, `/clean/rules`) | Strips tracking parameters against a curated rule table, unwraps SafeLinks/urldefense/AMP-style wrappers, canonicalises the rest, and names every parameter removed and the rule that removed it | none | none |
-| **Headers** (`/headers`) | Analyze HTTP response headers for RFC 9111 caching, dual browser/CDN TTL, security posture (CSP, HSTS, COOP/COEP), cookie prefixes, and ETag revalidation. Supports live probing and offline pasted headers | outbound HTTPS (probe) / none (paste) | none |
-| **Trace** (`/trace`) | Follows the redirect chain hop by hop without a browser, inspecting status, timing, cookies, meta refresh, and bot barriers | outbound HTTPS | none |
-| **Diff** (`/diff`) | Compare two URLs side-by-side: what was added, removed, changed, or moved | none | none |
-| **cURL** (`/curl`) | URL ⇄ curl in both directions; turns URLs into safe curl commands or decomposes pasted curl commands | none | none |
-| **Extract** (`/extract`) | Extract and deduplicate links out of pasted HTML, Markdown, or plain text with anchor text | none | none |
-| **UTM** (`/utm`) | Build campaign URLs with utm_ parameters and validate tag hygiene | none | none |
-| **Encode** (`/encode`) | Percent-encode and decode with rules for query vs. path, plus Base64/JWT | none | none |
-| **Encoding Reference** (`/encoding`) | Reference guide for RFC 3986 percent-encoding across URI components | none | none |
-| **Short** (`/short`, `/s/:code`) | Creates and resolves aliases. Write side and console are API-key gated, always | none | Mongo |
-| **Extension Privacy** (`/extension/privacy`) | Privacy disclosures for the browser extension | none | none |
+## Decisions and reasons
 
-Plus a browser extension (`tools/linktools/extension/`) that adds **Copy Short Link Address**
-and **Copy Clean Link** to the right-click menu, talking to the same endpoints.
+**Parsing**
 
-Every page speaks HTML + JSON + an htmx fragment from one URL, like every other
-tool here.
+- The query is split by hand, never `url.ParseQuery`: that loses order and
+  drops every pair with a bad escape. `+` gets both readings, since parsers
+  disagree on it silently.
+- Dot segments go through `removeDotSegments` in `url.go`, not `path.Clean`,
+  which drops a trailing slash and turns `/a%2Fb/c` into three segments.
+- The decode ladder in `decode.go` is depth- and size-capped and stops with a
+  note, never a silent truncation: base64 of base64 is trivial to build.
+- No inspection history. A pasted URL may carry a session token.
 
-## Read in this order
+**Clean rules** (`rules.go`)
 
-| Doc | What it settles |
-|---|---|
-| [`00-landscape.md`](00-landscape.md) | What already exists, verified against the live products; where the gaps actually are |
-| [`01-feature-inventory.md`](01-feature-inventory.md) | The menu — nineteen live features, one cut with reasons, and which half is cheap |
-| [`reports/`](reports/) | The research corpus: every competitor driven live, one report each |
-| [`02-build-fit.md`](02-build-fit.md) | The menu filtered through this stack. Tiers, the ClearURLs licence question, what's honestly impossible |
-| [`03-architecture.md`](03-architecture.md) | Package layout file by file, the domain types, the route table, the `main.go` wiring diff |
-| [`04-short-links.md`](04-short-links.md) | The one stateful, abusable feature: codes, collisions, schema, auth, redirect safety |
-| [`05-extension.md`](05-extension.md) | The extension: the MV3 clipboard trap, menu mechanics, and whether to publish at all |
-| [`06-security-and-abuse.md`](06-security-and-abuse.md) | The cross-cutting threat model. **Read before writing `trace.go`** |
-| [`07-testing.md`](07-testing.md) | What's table-driven, what needs fakes, what needs the loopback seam |
-| [`08-delivery-plan.md`](08-delivery-plan.md) | Phase order, acceptance criteria, and **the canonical decision list** |
+- Hand-written, not ClearURLs: its catalog is LGPL-3.0, misses the main click
+  IDs, and its redirection rules change hosts and paths.
+- A rule only deletes query parameters, never scheme, host, port or path, so a
+  URL validated before cleaning stays valid after.
+- Ambiguous names (`ref`, `s`, `t`) ship host-scoped or not at all. Affiliate
+  rules are off unless asked. A never-strip list (OAuth `code`, `state`,
+  `redirect_uri`, `q`, ...) is checked before any rule.
+- `/clean/rules` is content-negotiated, not a `.json` route. The extension
+  caches it keyed on `RulesVersion`.
 
-## Decisions the owner needs to make
+**Outbound fetches (Trace, Headers probe)**: SSRF is the risk.
 
-Four, all in [`08` §Decisions](08-delivery-plan.md#decisions) with reasoning,
-leans and confidence. In short:
+- All dials go through `EgressGuard` in `platform/netgate.go`. It runs in
+  `Dialer.Control` on the address the kernel is about to connect to, so DNS
+  rebinding has no window.
+- Ports 80 and 443 only, no dev-port escape: a public but source-IP-allowlisted
+  host (the Mongo server) would otherwise be reachable from the one IP it trusts,
+  and abuse complaints land on this box's hosting account.
+- Own vhosts, the Mongo host and configured addresses are denied. Otherwise
+  `/trace?u=https://link.corpberry.com/trace?u=...` recurses past Cloudflare.
+- `Proxy: nil`: a `HTTP_PROXY` in the env would make the gate judge the proxy,
+  not the target. Keep-alives and HTTP/2 off: a reused connection makes no dial,
+  so the gate would not run. The policy is also enforced per hop above the
+  transport.
+- Redirects are walked by hand, one gated dial per hop, capped in hops, time
+  and header bytes. Headers are rebuilt per hop from an allowlist: no `Referer`
+  (it would leak the pasted URL), no `Authorization` across hosts, no cookie
+  jar. TLS is always verified; a failure is a finding.
+- An https to http downgrade, a `Refresh` header, a meta refresh and a JS
+  redirect are each named, never reported as the end of the chain.
+- Trace results are not stored: a traced-URL corpus records what people are
+  suspicious of.
 
-1. **Request-log redaction** — a `platform/` change across all four subdomains.
-   **Blocks Phase 0.**
-2. **Tracking-rule sourcing** — hand-write, or embed an LGPL-3.0 catalog into an
-   MIT repo, or fetch at runtime.
-3. **Does `/trace` ship at all?**
-4. **Publish the extension, or keep it unpacked?**
+**Short links** (`short.go`, `store.go`, `resolvecache.go`): an open shortener
+becomes a phishing relay, and blocklists ban the whole domain, not the path.
 
-## Provenance
+- Creating, listing and revoking need `LINK_API_KEY`. Empty key means those are
+  off (`503`), never open. No public creation, with or without a CAPTCHA. Keys
+  are compared as SHA-256 digests so the length does not leak.
+- The console list is key-gated and loads by htmx so the key rides a header,
+  never a query string. A public list would hand over every alias and turn hit
+  counts into a read-receipt oracle.
+- Codes: 7 base58 characters from `crypto/rand`. Not sequential (enumerable),
+  not a hash of the target (an oracle for "was this URL shortened"). Collisions
+  retry on the unique index; never check-then-insert.
+- Custom slugs: lowercase regex, checked before any Mongo filter (operator
+  injection), not reserved, not shaped like a generated code. Taken is `409`,
+  never a silent suffix.
+- `/s/` prefix: page names and aliases can never collide.
+- Targets must be http(s), checked at create and again at resolve. IP literals
+  that are not publicly routable, `localhost` and ports other than 80/443 are
+  refused at create: the victim's own browser would otherwise hit their router.
+  Hostnames are not resolved.
+- With `clean`, the cleaned target is re-validated, since unwrapping can change
+  the host. The pre-clean URL is stored as `Original`.
+- Expiry and revocation are checked in code at resolve. The TTL index is
+  garbage collection on a ten-year horizon, never the enforcement point. Links
+  are soft-revoked and codes never reissued: a freed slug re-registered
+  elsewhere silently changes where old copies go.
+- `302`, not `301` (browsers cache 301 for good), with `no-store`, `noindex`
+  (crawlers would tie the domain to targets) and `no-referrer`, all set before
+  `c.Redirect`, which writes the status in the same call.
+- One `404` for expired, revoked and unknown: anything else is an existence
+  oracle over guessable slugs.
+- `/s/:code` is public, so it is bounded: a per-IP limit (random codes miss the
+  cache), a negative-caching resolve cache, batched hit writes, and a global
+  breaker that answers `503` before Mongo slows the other subdomains.
+- `created_ip` is for abuse handling only; it is not in the JSON or the page.
 
-Three passes.
+**Rate limits**: `NewLimits` in `handler.go`. Pure routes are generous, routes
+that dial out or touch the short-link store are strict. Limits key IPv6 on the
+/64 (`RateLimitKey`), since one client holds 2^64 addresses.
 
-1. A desk survey.
-2. Four adversarial reviews — Go and repo-convention fit, security, product
-   scope, browser-platform fact-checking.
-3. **A firsthand corpus** in [`reports/`](reports/): every competitor driven
-   live against one shared probe URL, the Go stdlib behaviours executed rather
-   than recalled, and the ClearURLs catalog measured rather than estimated.
+**Privacy of input**: URLs are parsed, not fetched, but they still pass through
+logs. `platform/redact.go` strips the user-input query values from the request
+log, stdout and Mongo alike. Input that may carry credentials (pasted curl,
+Extract's text) is POSTed; URL-shaped input stays GET so results are shareable.
 
-Each pass overturned something load-bearing. The first draft claimed competing
-parsers don't preserve order, show repeats or decode recursively — all three
-were wrong. It missed [httpstatus.io](reports/httpstatus-io.md) entirely, the
-strongest incumbent in the tracing category. It overstated ClearURLs' catalog by
-about 4×. It got the MV3 clipboard mechanism wrong in a way that would have cost
-a day of debugging — an offscreen document can't use `navigator.clipboard`
-either. And it proposed `path.Clean` for URL normalisation, which silently turns
-`/a%2Fb/c` into three path segments.
+**Rendering hostile URLs**: input is rendered as text, never into an `href`
+unless the scheme passed the allowlist; links get `noopener noreferrer
+nofollow`. A password in userinfo is never echoed (`HasPass` is a bool).
+Differing Unicode and punycode hosts, and mixed-script labels, are shown both
+ways and flagged.
 
-What the corpus bought that citation alone didn't: the observation that
-[calcbe](reports/calcbe-query-string-parser.md) and
-[jsonutilities](reports/jsonutilities-query-string-parser.md) return **opposite
-answers for `q=a+b`** on the same input, neither flagging it. That is now the
-strongest single argument in the plan, and no amount of reading about those
-tools would have produced it.
+**Page conventions**
 
-## What shipped
+- The answer leads, with a Copy button; explainers go below the result. Every
+  form offers sample chips.
+- Parsing pages are live (`input delay:300ms`, `hx-replace-url`). Trace waits
+  for its button: it dials out.
+- Wrong-tool input (a curl command or text with links where one URL goes) gets
+  a `400` and a POST button to the right page (`WrongTool` in `url.go`). It
+  must never refuse a real URL.
+- A non-result never looks like a result: no green card for nothing to do.
+- JSON errors are the Go string; pages get it as a sentence.
+- Results announce one line through a status region. Colour tokens in
+  `shared/static/css/input.css` meet WCAG AA as text in both themes.
 
-Every page speaks HTML + JSON + an htmx fragment from one URL.
+**Extension** (`tools/linktools/extension/`)
 
-| Route | Feature | Network | State |
-|---|---|---|---|
-| `/` | Inspect (A1, A2, A3, A12, A15) | none | none |
-| `/clean`, `/clean/rules` | Clean + unwrap (A4, A5, A16) | none | none |
-| `/headers` | Caching & security headers analyzer (A21) | HTTPS out (probe) / none (paste) | none |
-| `/diff` | Compare two URLs (A13) | none | none |
-| `/curl` | URL ⇄ curl, both directions (A19) | none | none |
-| `/extract` | Links out of pasted text (A18) | none | none |
-| `/utm` | Campaign builder (A11) | none | none |
-| `/encode` | Encode/decode playground (A14) | none | none |
-| `/encoding` | Percent-encoding reference (A20) | none | none |
-| `/trace` | Redirect chain + UA personas (A6, A17) | HTTPS out | none |
-| `/short`, `/s/:code` | Short links (A7) | none | Mongo |
-| `/extension/privacy` | For the extension listing | none | none |
+- Vanilla MV3, no build step (no Node in this repo). Load-unpacked, not
+  published: shortening needs the operator's API key, so a store listing's
+  main feature would not work for anyone who installed it.
+- Cleaning runs locally against the cached rule table; only shortening calls
+  the server, and only with the link the user right-clicked. It never reads
+  pages and has no `tabs`, `scripting` or `<all_urls>`.
+- The key sits in `chrome.storage.sync`, unencrypted and synced across the
+  user's signed-in browsers. The privacy page
+  (`tools/linktools/templates/privacy.html`) says so.
 
-Plus `tools/linktools/extension/` — MV3, no build step, load-unpacked.
+## How to test
 
-### How the pages behave (UX pass, 2026-10-04)
+`make test`. Pure features are table-driven black-box tests in `tests/`, with
+goldens in `tests/testdata/` (`UPDATE_GOLDEN=1` rewrites them). `trace_test.go`
+sits beside the code because it needs the unexported loopback seam; it also
+asserts the transport settings above, which a tidy-up could silently drop.
+Live short-link tests in `tools/linktools/tests/short_test.go` need `MONGODB_TEST_URI` and skip
+without it.
 
-Rounds of browser-driven review by separate reviewers; the conventions that came out of it, so a
-new page can follow them:
+## Open items
 
-- **The answer leads.** The result sits directly under the form, its main
-  output first (the clean URL, the final destination, the tagged URL), each
-  with a Copy button. Explainer `<details>` go below the result.
-- **Every form offers samples.** "Try sample" chips under each input, as on
-  every tool page: the shared `data-sample` handler fills the field and submits
-  the form.
-- **Parsing pages are live.** `hx-trigger="submit, input delay:300ms"`,
-  `hx-replace-url` (the address bar is always shareable; history gets no entry
-  per pause) and `hx-sync="this:replace"`. Trace is the exception: it dials out,
-  so it waits for its button and pushes history.
-- **Input that may carry credentials is POSTed**: Extract's paste and curl's
-  paste direction. The URL-shaped inputs stay GET, by design (docs/06 §5).
-- **Wrong-tool input is routed**: a curl command or text with links pasted
-  where one URL goes gets a 400 saying what it looks like, and a POST button to
-  `/curl` or `/extract` (`WrongTool` in url.go, mirrored in `link/live` so the
-  input never rides in a URL). It must never refuse a URL: markup needs a
-  quoted `href`, text needs words before the first link or a second link after
-  whitespace, and a lone URL with a raw space goes on to Inspect, which says so.
-- **A state that is not a result does not look like one.** UTM with nothing
-  to tag shows a prompt, not the green "Tagged URL" card; Trace ending at a
-  4xx/5xx says "Ends at 404 Not Found" with a warning border; Clean gives its
-  green "Nothing to remove" only to an http(s) link with a host.
-- **Errors**: a JSON client gets the Go string (lowercase, as the API always
-  returned it); the page gets it as a sentence (`failErr`, `sentence`).
-- **Accessibility**: results announce one line through a status region
-  (`data-announce`, `link/live`), not by re-reading the whole result; findings
-  carry a glyph as well as a colour; scrolling tables are labelled regions.
-  Colour tokens in `shared/static/css/input.css` meet WCAG AA as text in both
-  themes (`brand-ink` for brand-coloured text, `warn-ink` for warning text,
-  `line-strong` for field edges; `brand` and `warn` stay the fills).
-
-**Engine changes this required**, both shared by all four subdomains:
-
-- `platform/redact.go` — strips the value of `u`/`a`/`b`/`curl`/`text`/`v` from
-  the request URI, called once in `LogValuesFunc` so it catches the stdout log
-  *and* the Mongo corpus. `v` is `/encode`'s input, which makes it the likeliest
-  key in the suite to carry a pasted token. It hand-splits rather than using
-  `url.Query()`, which silently drops any pair containing a malformed escape — a
-  value like `?u=%zz%SECRET` would otherwise be invisible to the redactor and
-  perfectly visible in the log. `/static/` paths are exempt: `AssetVersioner`
-  hangs `?v=<content hash>` off every asset URL, so without the exemption `v`
-  would turn every static log line into `?v=<redacted>` — unreadable, and
-  protecting nothing, since no user input reaches a `/static/` query.
-- `platform/netgate.go` — `PubliclyRoutable` promoted from `botcheck` (the only
-  complete copy of four in the repo) and extended with the ranges none of them
-  covered, plus `EgressGuard` (a `Dialer.Control` hook, a port allowlist and a
-  host deny list) and `RateLimitKey`, which keys IPv6 on the /64 because a
-  per-address bucket is not a limit when the client holds 2⁶⁴ of them.
-
-### Not built
-
-- **A8 metadata preview** and **A10 QR** — both specified, neither written.
-- **A9 bulk check** — cut on abuse grounds, not crowding.
-  [01 A9](01-feature-inventory.md).
-- **Chrome Web Store listing** — decision 4. The extension is load-unpacked.
+- **Metadata preview** (OG/Twitter card) and **QR code** — both specified,
+  neither written.
+- Publish the extension to the Chrome Web Store later *if* the key model ever
+  changes.
+- Revoking *everything* a leaked key created still needs a per-key identifier
+  on `Link`, which is not there yet.
+- **A per-key total-link cap**, so a leak is bounded before anyone notices.
+- **A stated response body and `Content-Type` for the 302.**
+- **`CF-Connecting-IP` handling confirmed for this vhost** before `created_ip`
+  is treated as evidence.
+- Two extension menu items collapse into a submenu. If the submenu proves
+  annoying, switch to one item visible at a time via
+  `contextMenus.update({visible})`.
+- A separate short domain: **revisit only if** the extension's output goes
+  anywhere character-counted (SMS, print). Then buy the domain up front. The
+  base URL is config-driven, so it is a one-line move.

@@ -1,43 +1,20 @@
-# Bot check — architecture: package layout, request flow, routes
+# Bot check — architecture
 
 *(part of the [botcheck docs index](README.md))*
 
-## Package layout (`botcheck/`, mirrors `iptools/`)
+## Layering
 
-- `botcheck.go` — **pure domain**: `Signals`, `Check`, `Report`, `Evaluate`, signal
-  helpers. No `echo`, no `iptools` import — tests construct `Signals` directly, no
-  HTTP, no databases.
-- `scoring.go` — ordered weighted rule set (69 rules: hard tells → consistency
-  cross-checks → soft heuristics) + soft-signal combination rule. See
-  [scoring-model.md](scoring-model.md).
-- `corpus.go` — Mongo fingerprint corpus (G41/G42 reuse + G43 churn): nil-safe repository
-  recording fingerprint sightings, counting distinct IPs per
-  hash (reuse) & distinct fingerprints per IP within short window (churn).
-  Disabled Mongo -> both rules skip. See [storage.md](storage.md).
-- `handler.go` — transport: parses client payload, gathers server signals off
-  `*echo.Context`, maps shared `iptools.Service` result into plain `Signals`
-  fields, folds fingerprint into Mongo corpus (G41/G42), serves
-  `/botcheck-sw.js` Service Worker script, calls `Evaluate`, content-negotiates
-  response.
-- `report.go` — presentation helpers: rule explanations (`Explanation`/
-  `ruleExplanations`), browser/engine display line (`Environment`).
-- `goodbots.go` — verified-crawler classifier: `BotIdentity`, good-bot allowlist,
-  `classifyGoodBot` (called from `Evaluate` to suppress expected deductions).
-- `templates/` — `botcheck/index` (page) + `botcheck/result` (fragment).
-- `tests/` — black-box domain + handler tests. See [go-test-suite.md](go-test-suite.md).
-- collector: `shared/static/js/botcheck.js` (hand-vendored, no npm). See
-  [signals-client.md](signals-client.md) &
-  [collector-provenance.md](collector-provenance.md).
+The scorer (`Evaluate` in `botcheck.go`, rules in `scoring.go`) is a pure
+function of a plain `Signals` struct: no `echo`, no `iptools`, no database.
+Tests build `Signals` directly, with no BIN files or Mongo.
 
-**Layering (the important part).** `botcheck.go` = pure function of plain
-`Signals` struct — imports neither `echo` nor `iptools`, tests need no BIN
-databases (build `Signals` directly, same trick `iptools` uses w/ its `Looker`
-interface). **Handler** does all impure work: bind client JSON, read headers off
-`*echo.Context`, call `iptools.Service.Lookup(...)` for IP facts, *map*
-`*iptools.Result` into `Signals` fields, call `Evaluate`, then `platform.Respond`.
-Reusing `iptools.Looker` means handler test injects fake IP service (no 1.7 GB
-PX12 BIN in CI), nil service degrades gracefully exactly as for IP tool.
-Straight application of
+The handler does all impure work: bind the client JSON, read headers off
+`*echo.Context`, call `iptools.Service.Lookup` for IP facts, map the
+`*iptools.Result` into `Signals` fields, fold the fingerprint into the Mongo
+corpus, call `Evaluate`, then `platform.Respond`. Taking `iptools.Looker` as
+an interface lets handler tests inject a fake IP service (no PX12 BIN in CI);
+a nil service degrades exactly as it does for the IP tool. This is the
+standard layering in
 [ARCHITECTURE.md §4](../../../docs/ARCHITECTURE.md#4-request-layering-the-core-pattern--read-this).
 
 ## Request flow
@@ -54,51 +31,35 @@ Browser                          Go (botcheck.corpberry.com app)
   │                                        2. gather server signals from *echo.Context
   │                                        3. iptools.Service.Lookup(c.RealIP())  (IP rep/geo/tz)
   │                                        4. build botcheck.Signals{client + server}
-  │                                        5. fold into the Mongo corpus (Record) and read back
-  │                                           the distinct-IP count (DistinctIPs) → FingerprintIPs
-  │                                           (G41/G42; a nil corpus leaves both rules skipped)
+  │                                        5. fold into the Mongo corpus, read back reuse/churn counts
+  │                                           (a nil corpus leaves both rules skipped)
   │                                        6. report := botcheck.Evaluate(signals)   ← pure domain
   │                                        7. respond: HTML fragment | JSON
   │  ◀── results-table fragment (browser)  or  JSON (curl/API)
   └── collector injects fragment into #result
 ```
 
-**Verdict is server-only.** POSTed fingerprint trivially forgeable, so client just
-collects, never scores. API/CLI caller can skip browser entirely — `POST /check`
-w/ JSON body (no `text/html` in `Accept`) returns `Report` as JSON, client
-fields it can't supply simply absent (scorer treats absent client signals as
-non-triggering, so bare server-only call still returns IP-based partial score).
+**The verdict is server-only.** The POSTed fingerprint is trivially forgeable,
+so the client only collects. An API caller can skip the browser: `POST /check`
+with a JSON body (no `text/html` in `Accept`) returns the `Report` as JSON.
+Client fields it can't supply are absent, and absent client signals never
+trigger, so a server-only call still gets an IP/header partial score.
 
-## Routes & content negotiation
-
-| Route | Browser | curl / API (JSON) |
-|---|---|---|
-| `GET /` | Full page; collector then POSTs `/check` | Server-only score (headers + IP, no JS signals) |
-| `POST /check` | HTML results fragment | Full JSON `Report` |
-| `GET /botcheck-sw.js` | Service Worker script (`application/javascript`) | same |
+`GET /` from curl returns a server-only score; `GET /botcheck-sw.js` serves
+the Service Worker the collector uses for cross-context reads.
 
 ```sh
-# server-only score of your request (no JS signals)
 curl https://botcheck.corpberry.com
-# score a fingerprint you collected yourself
 curl -X POST https://botcheck.corpberry.com/check \
   -H 'Content-Type: application/json' -d '{"webdriver":true}'
 ```
 
-## Client-Hints opt-in (an Echo v5 detail)
+## Client-Hints opt-in
 
-Chromium sends low-entropy hints (`Sec-CH-UA`, `Sec-CH-UA-Mobile`,
-`Sec-CH-UA-Platform`) by default on secure origins. `GET /` explicitly opts in to
-`Sec-CH-UA-Platform` anyway, so it reliably appears on subsequent `POST /check`
-for `ch_platform_mismatch` cross-check:
-
-```go
-c.Response().Header().Set("Accept-CH", "Sec-CH-UA-Platform")
-```
-
-Only `Accept-CH`/`Critical-CH` header server sends — no opt-in for high-entropy
-hints (`platformVersion`, `fullVersionList`, `architecture`). `fullVersionList`
-instead comes purely from client-side
-`navigator.userAgentData.getHighEntropyValues(["fullVersionList"])` call in
-collector; header opt-in only strengthens *server-observed* side of platform
-comparison (point: spoofing client keeps the two out of sync).
+Chromium sends `Sec-CH-UA`, `Sec-CH-UA-Mobile` and `Sec-CH-UA-Platform` by
+default on secure origins. `GET /` still sends
+`Accept-CH: Sec-CH-UA-Platform` so the header reliably arrives on the
+following `POST /check` for `ch_platform_mismatch`. There is no opt-in for
+high-entropy hints: `fullVersionList` comes only from the collector's
+`getHighEntropyValues` call. The point is that a spoofing client must keep
+header and JS in sync.

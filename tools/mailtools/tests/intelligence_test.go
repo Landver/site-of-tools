@@ -64,26 +64,6 @@ func TestDisposableAndFreemailClassification(t *testing.T) {
 	}
 }
 
-func TestGatewayDetectionLogic(t *testing.T) {
-	ctx := context.Background()
-
-	// 1. Google Workspace MX
-	gw, err := mailtools.DetectGateway(ctx, "google.com")
-	if err == nil && gw != nil && len(gw.MXRecords) > 0 {
-		if gw.Vendor != mailtools.VendorGoogle {
-			t.Errorf("DetectGateway(google.com).Vendor = %v, want %v", gw.Vendor, mailtools.VendorGoogle)
-		}
-	}
-
-	// 2. Microsoft 365 Defender MX
-	gw, err = mailtools.DetectGateway(ctx, "microsoft.com")
-	if err == nil && gw != nil && len(gw.MXRecords) > 0 {
-		if gw.Vendor != mailtools.VendorMicrosoft {
-			t.Errorf("DetectGateway(microsoft.com).Vendor = %v, want %v", gw.Vendor, mailtools.VendorMicrosoft)
-		}
-	}
-}
-
 func TestDNSBLReturnCodeSemantics(t *testing.T) {
 	// Query local test IP 127.0.0.2 against DNSBL audit logic
 	ctx := context.Background()
@@ -366,8 +346,8 @@ func TestDNSBL_CacheKeyedByNormalizedTarget(t *testing.T) {
 func TestSyncWorker_CanceledContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel() // cancel immediately
-	// Must start and exit without blocking or panicking
-	mailtools.StartSyncWorker(ctx)
+	// Must return without blocking or panicking.
+	mailtools.RunSync(ctx)
 }
 
 // An IPv6 target is refused in one clear error, before any query.

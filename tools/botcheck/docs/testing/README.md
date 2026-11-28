@@ -1,95 +1,80 @@
-# Bot check — automation test harness
+# Bot check — testing
 
-*(part of [botcheck docs index](../README.md))*
+*(part of the [botcheck docs index](../README.md))*
 
-Companion to [`../RESEARCH.md`](../RESEARCH.md) (how competitor services
-work) and [`../roadmap/README.md`](../roadmap/README.md) (feature/signal gap
-audit). Narrower scope: **does botcheck catch real, off-the-shelf automation
-tools** — verified by running them for real, not reasoning about them. See
-[findings-log.md](findings-log.md) for dated, chronological account of
-what testing found, [next-steps.md](next-steps.md) for what's left to fix
-that isn't specific to one check, and **[checks/](checks/README.md) as the
-single per-check reference** — one file per rule in
-[`scoring.go`](../../scoring.go) covering what it checks, origin/history,
-real-automation test status, and Go scorer coverage, so "what does
-this check do, why does it exist, is it verified" all answer
-from one file instead of a grep across `roadmap/`, `changelog.md`,
-`findings/`, and `report.go` comments.
+Two layers: the Go suite tests the **scorer**; a local automation harness
+tests the **collector** against real automation. Per-rule evidence from the
+harness is in [checks/README.md](checks/README.md).
 
-Started 2026-07-19, after manual review (Claude's own in-app/CDP-driven
-browser) found CDP-detection checks reading "ok" against a session actually
-CDP-driven.
+## Go suite
 
-## Why this needed real browsers, not more reasoning
+Black-box in `tools/botcheck/tests/`; `make test` runs it.
 
-`go test ./... -race` (CLAUDE.md rule #6) never exercises
-[`shared/static/js/botcheck.js`](../../../../shared/static/js/botcheck.js) —
-Go tests construct `Signals` directly, feed to `Evaluate`. Fine for testing
-*scorer*, but bug in *collector* (wrong value, thrown exception, wrong DOM
-read) stays structurally invisible to existing suite forever. The
-[`webglGPU()` bug](findings/2026-07-19-webglgpu-bug-fixed.md) shipped,
-passed every Go test and prior E2E pass — no harness existed to catch
-client-side `ReferenceError` swallowed by `safe()`. See also
-[`../go-test-suite.md`](../go-test-suite.md) for what Go suite covers.
+- **Domain** (`botcheck_test.go`): canned `Signals` (no HTTP, no BINs),
+  table-driven verdicts: clean Chrome on a residential IP → `human`; headless
+  Chrome → `bot`; stealth spoof (UA + TZ mismatch + datacenter IP) → `bot`;
+  Electron (UA OS ≠ `userAgentData.platform`) → `suspicious`; a privacy-minded
+  human with a couple of soft quirks → still `human`. `go-cmp` on `Checks`
+  locks in *which* rules fired, not just how many.
+- **Handler** (`handler_test.go`): `httptest` `POST /check`, JSON for
+  `Accept: */*`, the `botcheck/result` fragment for `text/html`. A fake
+  `iptools.Looker` returns a nil result, so only the client half scores.
+- **Corpus** (`corpus_test.go`): `FingerprintHash` determinism (server fields
+  never leak in), reuse/churn floors, good-bot suppression, nil-safe disabled
+  store. Live Mongo round-trips and end-to-end wiring run only when
+  `MONGODB_TEST_URI` is set.
+- **Report** (`report_test.go`): explanations, the detected-environment line
+  and their rendering in `result.html`. JSON shapes are locked by goldens
+  (`rest_golden_test.go`).
 
-## Test architecture
+Guards against dead or undocumented rules:
 
-Gitignored, npm-based harness lives outside Go module at
-**`/automation-harness/`** (repo root, sibling to `tools/`) — **not** part of shipped
-product, **not** committed (see `.gitignore`: `/automation-harness/`). Deliberate,
-scoped exception to CLAUDE.md rule #3 ("No Node/npm. Ever."): rule protects
-*shipped binary and frontend* from JS toolchain dependency; says nothing
-about disposable local verification tooling that never ships. If that
-changes (repo decides to track these tests for real), un-gitignore folder,
-promote it properly — flagged here, not decided unilaterally. (Named
-`automation-harness`, not `verify-cdp` — outgrew that name once it started
-covering Playwright, Selenium, puppeteer-extra-stealth, and raw CDP, not
-just CDP trap.)
+- `TestEveryRuleCanFire` (black-box): every rule `Evaluate` emits needs a
+  fixture that trips it and stays silent on the clean fixture, so a dead
+  predicate fails a test.
+- `report_internal_test.go` (white-box, needs unexported `rules`): every
+  consistency rule has a subgroup and every rule ID, including the reserved
+  `system_color_headless`, has an explanation.
 
-```
-automation-harness/
-  .puppeteerrc.cjs          # keeps the downloaded Chromium local to this folder
-  .chromium-cache/          # ~550MB, shared across every Puppeteer-based test below
-  cdp-trap.test.mjs         # node:test — isolated cdpTrap() probe, no network
-  full-sweep.mjs            # full check-breakdown dump against a live instance,
-                             # headless vs. headful, with a diff
-  ua-mismatch-probe.mjs     # constructs UA/engine/platform-mismatch fire conditions
-                             # (Puppeteer + evaluateOnNewDocument overrides) against
-                             # the real collector — see findings/2026-07-19-remaining-43-checks-sweep.md
-  fire-branch-probe.mjs     # same idea for the DOM/API-override family (canvas,
-                             # fonts, screen, matchMedia, connection, iframe, …)
-  frameworks/
-    playwright/             # one subfolder per automation framework under test
-    selenium/
-    puppeteer-extra-stealth/
-    raw-cdp/
-    nightmare/
-```
+**Limit:** the suite builds `Signals` directly and never runs
+`shared/static/js/botcheck.js`. A collector bug (wrong value, an exception
+swallowed by `safe()`) is invisible to `go test`. One such bug zeroed WebGL
+vendor/renderer for every visitor and silently disabled three rules until the
+harness found it. That is why the harness exists.
 
-**Target:** point every test at **local dev instance**
-(`APP_ENV=dev go run .` from repo root, served at `http://botcheck.localhost:8080/`
-— Chromium resolves `*.localhost` to loopback natively, no `/etc/hosts` edit
-needed), not production. Two reasons: exercises whatever fix sits
-uncommitted in working tree, doesn't add synthetic noise to real Mongo
-request log / fingerprint corpus. Hit real `https://botcheck.corpberry.com/`
-only when specifically validating deployed behavior.
+## Automation harness
 
-**Adding new framework:** make new `frameworks/<name>/` subfolder, `npm init
--y`, install only what framework needs, keep downloaded browser binary local
-to subfolder (mirror `.puppeteerrc.cjs`'s pattern — e.g.
-`PLAYWRIGHT_BROWSERS_PATH` for Playwright), reuse `full-sweep.mjs`'s
-DOM-extraction approach reading score/verdict/check-list/raw-fingerprint out
-of rendered `#result` fragment. Report at minimum: `navigator.webdriver`,
-`frameworkGlobals`, `cdpMainThread`/`cdpWorker`, whether live score matched
-expectations.
+A gitignored, npm-based harness at `automation-harness/` (repo root), not
+shipped or committed. It is a scoped exception to CLAUDE.md rule #3: that
+rule protects the shipped binary and frontend, not disposable local test
+tooling. If the repo ever wants to track these tests, un-gitignore and
+promote it deliberately.
 
-**Known gap in this harness:** proves signal fires or not against *today's*
-Chromium build. Says nothing about older Chromium/Firefox/Safari, nothing
-about detection evasion tools not distributed over npm (Python's
-`nodriver`/`undetected-chromedriver`, Go-based CDP libraries, browser
-extensions). Treat every "confirmed dead" finding in
-[findings-log.md](findings-log.md) as "dead against modern Chromium via
-npm-distributed tooling," not "dead everywhere, forever." **2026-07-19:**
-considered a dedicated Python-based pass against the non-npm tools above,
-decided not worth infra spend right now — revisit only if this class of
-tool becomes a real, active concern.
+Layout: a shared Chromium cache, a full-sweep script that dumps the check
+breakdown against a live instance, two probe scripts, ua-mismatch-probe and
+fire-branch-probe (patch one native through the real collector to
+build each rule's fire condition), and one subfolder per framework under
+`frameworks/` (Playwright, Selenium, puppeteer-extra-stealth, raw CDP,
+Nightmare).
+
+**Target the local dev instance** (`APP_ENV=dev go run .`, then
+`http://botcheck.localhost:8080/`; Chromium resolves `*.localhost` without a
+hosts edit), not production. It tests the uncommitted fix and keeps synthetic
+noise out of the real request log and fingerprint corpus. Hit
+`https://botcheck.corpberry.com/` only to validate deployed behavior.
+
+**Adding a framework:** new `frameworks/<name>/` subfolder, `npm init -y`,
+install only what it needs, keep the browser binary inside the subfolder
+(e.g. `PLAYWRIGHT_BROWSERS_PATH`), and read score, verdict, checks and raw
+fingerprint from the rendered `#result` fragment. Report at least
+`navigator.webdriver`, `frameworkGlobals`, `cdpMainThread`/`cdpWorker` and
+whether the live score matched expectations.
+
+**Known gap:** results hold for current Chromium driven by npm-distributed
+tools. They say nothing about older Chromium, Firefox, Safari, or non-npm
+tools (`nodriver`, `undetected-chromedriver`, Go CDP libraries, extensions).
+Read "confirmed dead" as "dead on modern Chromium via npm tooling".
+
+**Before adding another detection trap**, check how the existing ones fared
+in [checks/README.md](checks/README.md): the CDP trap read clean against
+real CDP automation until the harness tested it for real.

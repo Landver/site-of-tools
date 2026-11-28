@@ -94,11 +94,11 @@ func Register(e *echo.Echo, svc *Service, trace *Tracer, short *Shortener, base 
 	// Pasted headers are only parsed, never fetched.
 	e.POST("/headers", h.pastedHeaders, pure)
 
-	// The key-gated console reads the corpus, so both /short routes get the strict limiter (doc 06 §4).
+	// The key-gated console reads the corpus, so both /short routes get the strict limiter.
 	e.GET("/short", h.shortConsole, keyed)
 	e.POST("/short", h.shortCreate, keyed)
 	// Per-IP stops one source walking random codes past the negative cache into the database (every random
-	// code is a miss); the global breaker keeps the aggregate off the other subdomains (doc 04 §7).
+	// code is a miss); the global breaker keeps the aggregate off the other subdomains.
 	e.GET("/s/:code", h.redirect,
 		platform.RateLimit(lim.Resolve, nil, limited),
 		platform.RateLimit(lim.ResolveGlobal, nil, func(c *echo.Context) error {
@@ -264,7 +264,7 @@ func (h *handler) rules(c *echo.Context) error {
 	return platform.Reply(c, http.StatusOK, cat, vm, "link/rules", "link/rulestable")
 }
 
-// diff is A13: a second view over two Inspections, not new logic.
+// diff is a second view over two Inspections, not new logic.
 func (h *handler) diff(c *echo.Context) error {
 	a := strings.TrimSpace(c.QueryParam("a"))
 	b := strings.TrimSpace(c.QueryParam("b"))
@@ -369,7 +369,7 @@ func (h *handler) shortOff(c *echo.Context, vm map[string]any) error {
 	return h.fail(c, vm, http.StatusServiceUnavailable, msg, "link/short")
 }
 
-// shortConsole lists recent links only to a key holder: a public list is a read-receipt oracle (doc 04 §8).
+// shortConsole lists recent links only to a key holder: a public list is a read-receipt oracle.
 func (h *handler) shortConsole(c *echo.Context) error {
 	vm := h.vm("short", "Short links", shortDesc, "")
 	if !h.short.HasKey() {

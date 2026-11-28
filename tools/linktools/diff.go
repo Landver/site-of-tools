@@ -81,7 +81,7 @@ func DiffInspections(a, b *Inspection) *Diff {
 			d.Fields = append(d.Fields, FieldChange{Field: f.name, A: f.av, B: f.bv, Cosmetic: f.an == f.bn})
 		}
 	}
-	// Passwords are never captured (docs/06-security-and-abuse.md §8), so only presence is compared.
+	// Passwords are never captured, so only presence is compared.
 	if a.HasPass != b.HasPass {
 		d.Fields = append(d.Fields, FieldChange{
 			Field: "password",

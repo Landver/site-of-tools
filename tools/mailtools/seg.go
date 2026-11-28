@@ -110,13 +110,6 @@ var vendorSignatures = []vendorSignature{
 	},
 }
 
-// DetectGateway resolves and audits the Secure Email Gateway for a domain.
-func DetectGateway(ctx context.Context, domain string) (*GatewayAudit, error) {
-	domain = ExtractDomain(domain)
-	mx, err := lookupMX(ctx, domain)
-	return gatewayAudit(domain, mx), err
-}
-
 // lookupMX returns a domain's MX records by preference, then host, lowercased and without the root dot.
 func lookupMX(ctx context.Context, domain string) ([]MXRecord, error) {
 	found, err := net.DefaultResolver.LookupMX(ctx, domain)

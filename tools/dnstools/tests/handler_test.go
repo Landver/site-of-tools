@@ -42,7 +42,7 @@ type fakeGeo struct{ res *iptools.Result }
 
 func (f *fakeGeo) Lookup(context.Context, string) (*iptools.Result, error) { return f.res, nil }
 
-// newApp serves the tool without RDAP/CT or the reputation card, with limits of its own.
+// newApp serves the tool without RDAP/CT, with limits of its own.
 func newApp(t *testing.T, svc dnstools.Looker, geo iptools.Looker) *echo.Echo {
 	t.Helper()
 	return registerApp(svc, geo, nil, nil)

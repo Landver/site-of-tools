@@ -1,4 +1,4 @@
-{{/* The verification banner is as loud for "not checked" as for "invalid" (docs/00-landscape.md). */}}
+{{/* The verification banner is as loud for "not checked" as for "invalid" so a decoded token never passes for a verified one. */}}
 {{define "cipher/jwt"}}
 {{template "cipher/engine-open" .}}
     <h1 class="text-2xl font-semibold text-strong">JWT decoder, verifier and signer</h1>

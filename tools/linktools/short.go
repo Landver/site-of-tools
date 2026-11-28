@@ -75,9 +75,9 @@ const (
 	codeLength = 7
 	// maxCodeAttempts bounds duplicate-key retries; five is already absurd at this collision rate.
 	maxCodeAttempts = 5
-	// maxTargetLen: above every real browser limit (§7).
+	// maxTargetLen: above every real browser limit.
 	maxTargetLen = 2048
-	// maxNoteLen: it is rendered on the console (§7).
+	// maxNoteLen: it is rendered on the console.
 	maxNoteLen = 256
 	// shortPath's prefix keeps page names and aliases from colliding, now or with a future page.
 	shortPath = "/s/"

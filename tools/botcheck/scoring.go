@@ -5,8 +5,8 @@ import (
 	"strings"
 )
 
-// Weights are a starting proposal: tune them against botcheck/tests fixtures, not by feel. Evidence per
-// rule: docs/testing/checks/<id>.md. needs* make Evaluate skip (not fail) a rule when that half of the
+// Weights are a starting proposal: tune them against botcheck/tests fixtures, not by feel. Test evidence
+// per rule: docs/testing/checks/README.md. needs* make Evaluate skip (not fail) a rule when that half of the
 // signals is missing; clientUA's header fallback doesn't count as needing headers.
 type rule struct {
 	id           string
@@ -430,8 +430,8 @@ var rules = []rule{
 		},
 	},
 	{
-		// Soft: current stealth evades this whole tamper family while privacy extensions trip it; see
-		// docs/testing/findings/2026-07-21-internals-tamper-downgraded-to-soft.md.
+		// Soft: current stealth evades this whole tamper family while privacy extensions trip it, so two
+		// firing at consistency weight pushed real privacy-tool users to "suspicious".
 		id: "native_descriptor_tamper", label: "Native function has an impossible property descriptor", tier: TierSoft, weight: 8, needsClient: true,
 		eval: func(s Signals) (bool, string) {
 			// Pre-v2 payloads lack the key, so false there isn't tampering.
@@ -717,7 +717,7 @@ var rules = []rule{
 	},
 	{
 		// Soft: the trap fired zero times against five CDP-driven frameworks on current Chromium; it stays
-		// because it costs nothing while silent. See docs/testing/checks/cdp_both.md.
+		// because it costs nothing while silent.
 		id: "cdp_both", label: "CDP automation detected in main thread and Worker", tier: TierSoft, weight: 8, needsClient: true,
 		eval: func(s Signals) (bool, string) { return s.CDPMainThread && s.CDPWorker, "" },
 	},

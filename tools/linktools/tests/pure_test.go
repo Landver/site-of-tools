@@ -17,7 +17,7 @@ import (
 
 // The pure half of the suite: nothing here opens a connection, and TestExtractOpensNoConnection asserts it.
 
-// docs/07-testing.md §2's corpus plus the shapes only the write half can get wrong.
+// The URL corpus plus the shapes only the write half can get wrong.
 var roundTripCorpus = []string{
 	probe, // the headline case url_test.go drives the read half with
 	"https://example.com/?b=1&a=2&c=3",

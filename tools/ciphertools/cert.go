@@ -59,7 +59,7 @@ func sansOf(dns []string, ips []net.IP, emails []string, uris []*url.URL) SANs {
 	return s
 }
 
-// CertView is one decoded certificate; SANs lead because browsers ignore the CN (docs/03-correctness-traps.md).
+// CertView is one decoded certificate; SANs lead because browsers ignore the CN.
 type CertView struct {
 	N          int      `json:"n"` // position among the certificates, from 1
 	SANs       SANs     `json:"sans"`

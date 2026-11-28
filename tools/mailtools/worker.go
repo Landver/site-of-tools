@@ -32,11 +32,6 @@ func RunSync(ctx context.Context) {
 	}
 }
 
-// StartSyncWorker is a non-blocking helper for background execution.
-func StartSyncWorker(ctx context.Context) {
-	go RunSync(ctx)
-}
-
 func syncDisposableDomains(ctx context.Context) {
 	client := &http.Client{Timeout: 30 * time.Second}
 	domainMap := make(map[string]struct{})

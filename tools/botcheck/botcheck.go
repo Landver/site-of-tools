@@ -107,11 +107,11 @@ type Signals struct {
 	CodecAAC        bool     `json:"codecAAC"`        // <audio> can play AAC
 	FontCount       int      `json:"fontCount"`       // probe fonts detected (-1 = couldn't measure)
 
-	// ── quick-win client signals (G01/G02/G05) ───────────────────────────────
+	// ── quick-win client signals ───────────────────────────────
 	ProductSub string `json:"productSub"` // navigator.productSub — engine constant ("20030107" WebKit/Blink, "20100101" Gecko)
 	Engine     string `json:"engine"`     // feature-detected engine family: "blink" | "gecko" | "webkit"
 
-	// ── cross-context client signals (G03) ───────────────────────────────────
+	// ── cross-context client signals ───────────────────────────────────
 	// Spoofs mostly patch only the top frame; an empty value means that context was silent, never evidence.
 	SWUA                string   `json:"swUA"`                // Service Worker's navigator.userAgent
 	WorkerLanguages     []string `json:"workerLanguages"`     // worker's navigator.languages
@@ -125,31 +125,31 @@ type Signals struct {
 	SWPlatform          string   `json:"swPlatform"`          // Service Worker's navigator.userAgentData.platform
 	WorkerWebGLRenderer string   `json:"workerWebGLRenderer"` // worker's WebGL unmasked renderer via OffscreenCanvas ("" if unsupported)
 
-	// ── G04 deep native-tamper probes (CreepJS queryLies-style) ──────────────
+	// ── deep native-tamper probes (CreepJS queryLies-style) ──────────────
 	// Fail-to-pass like NativeToStringOK: false only on a confirmed tamper, so false is damning.
 	NativeDescriptorsOK bool `json:"nativeDescriptorsOK"` // descriptor/own-property sanity on natives
 	NativeCallNewOK     bool `json:"nativeCallNewOK"`     // call/new TypeError traps behave
 	// NativeToStringProxied is inverted, true = bad: a proxied toString is a stealth-plugin hallmark.
 	NativeToStringProxied bool `json:"nativeToStringProxied"`
 
-	// ── v3 batch signals (G09–G14, G17, G22, G23 + Layer-1 backlog) ───────────
+	// ── v3 batch signals ───────────
 	// The two OK bools fail-to-pass, so their rules are v3-gated; true-is-bad and value fields need no gate.
-	IframeWebdriver       bool     `json:"iframeWebdriver"`       // navigator.webdriver re-read inside the iframe (G11)
-	IframeProxied         bool     `json:"iframeProxied"`         // iframe contentWindow Proxy detected — true = bad (G11)
-	MaxTouchPoints        int      `json:"maxTouchPoints"`        // navigator.maxTouchPoints (G12)
-	SWWebdriver           bool     `json:"swWebdriver"`           // navigator.webdriver read in the Service Worker (G14)
-	SWCDP                 bool     `json:"swCDP"`                 // the CDP Error.stack trap fired in the Service Worker (G14)
-	NavProtoDescriptorsOK bool     `json:"navProtoDescriptorsOK"` // fail-to-pass OK bool: WebIDL accessor-descriptor walk (G17)
-	ChromeRuntimeOK       bool     `json:"chromeRuntimeOK"`       // fail-to-pass OK bool: chrome.runtime integrity (G22)
-	ChromeLateInjection   bool     `json:"chromeLateInjection"`   // window.chrome injected late — true = bad (G22)
-	JSEngine              string   `json:"jsEngine"`              // feature-detected JS engine: "v8" | "spidermonkey" | "jsc" (G23)
-	WebRTCIPs             []string `json:"webrtcIPs"`             // deduped ICE candidate IPs, mDNS .local skipped (G09)
-	ImageBroken           bool     `json:"imageBroken"`           // a guaranteed-loadable 1×1 image failed — true = bad (G10)
+	IframeWebdriver       bool     `json:"iframeWebdriver"`       // navigator.webdriver re-read inside the iframe
+	IframeProxied         bool     `json:"iframeProxied"`         // iframe contentWindow Proxy detected — true = bad
+	MaxTouchPoints        int      `json:"maxTouchPoints"`        // navigator.maxTouchPoints
+	SWWebdriver           bool     `json:"swWebdriver"`           // navigator.webdriver read in the Service Worker
+	SWCDP                 bool     `json:"swCDP"`                 // the CDP Error.stack trap fired in the Service Worker
+	NavProtoDescriptorsOK bool     `json:"navProtoDescriptorsOK"` // fail-to-pass OK bool: WebIDL accessor-descriptor walk
+	ChromeRuntimeOK       bool     `json:"chromeRuntimeOK"`       // fail-to-pass OK bool: chrome.runtime integrity
+	ChromeLateInjection   bool     `json:"chromeLateInjection"`   // window.chrome injected late — true = bad
+	JSEngine              string   `json:"jsEngine"`              // feature-detected JS engine: "v8" | "spidermonkey" | "jsc"
+	WebRTCIPs             []string `json:"webrtcIPs"`             // deduped ICE candidate IPs, mDNS .local skipped
+	ImageBroken           bool     `json:"imageBroken"`           // a guaranteed-loadable 1×1 image failed — true = bad
 	MimeTypes             int      `json:"mimeTypes"`             // navigator.mimeTypes.length (Layer-1 backlog)
 	OuterH                int      `json:"outerH"`                // window.outerHeight (Layer-1 backlog)
 	InnerH                int      `json:"innerH"`                // window.innerHeight (Layer-1 backlog)
 
-	// ── v4 batch signals (G15/G21) ───────────────────────────────────────────
+	// ── v4 batch signals ───────────────────────────────────────────
 	// v4-gated (collectorVTamperV4): a stale v3 collector never sends env, and its zeros aren't evidence.
 	Env EnvInfo `json:"env"`
 
@@ -162,7 +162,7 @@ type Signals struct {
 	HTTPAccept         string `json:"-"` // Accept header; browser nav/fetch Accept includes text/html
 	HTTPAcceptEncoding string `json:"-"` // Accept-Encoding header; every real browser sends one, every request
 	IPTimezone         string `json:"-"`
-	EgressIP           string `json:"-"` // connection IP server observed (c.RealIP()), for WebRTC cross-check (G09)
+	EgressIP           string `json:"-"` // connection IP server observed (c.RealIP()), for WebRTC cross-check
 	ASN                string `json:"-"` // egress ASN number (IP2Location), for good-bot corroboration
 	IsDatacenter       bool   `json:"-"`
 	IsProxy            bool   `json:"-"`
@@ -301,7 +301,7 @@ const (
 	suspiciousFloor    = 50 // score ≥ this ⇒ "suspicious"; below ⇒ "bot"
 	softComboThreshold = 3
 	softComboWeight    = 25
-	// collectorVDeepTamper: first payload with the G04 fields; older ones skip those rules.
+	// collectorVDeepTamper: first payload with the deep-tamper fields; older ones skip those rules.
 	collectorVDeepTamper = 2
 	// collectorVTamperV3: first payload with the v3 fields that are damning when false or zero.
 	collectorVTamperV3 = 3

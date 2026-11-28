@@ -11,7 +11,7 @@ import (
 	"golang.org/x/net/html"
 )
 
-// Extraction is every URL found in pasted text (A18); nothing is fetched, unlike the surveyed tools.
+// Extraction is every URL found in pasted text; nothing is fetched, unlike the surveyed tools.
 type Extraction struct {
 	URLs   []ExtractedURL `json:"urls"`
 	Total  int            `json:"total"`  // occurrences listed, before de-duplication

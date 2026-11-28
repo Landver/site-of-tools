@@ -13,7 +13,7 @@
     "__selenium_unwrapped", "__webdriver_evaluate", "__driver_evaluate",
     "__webdriver_script_fn", "__$webdriverAsyncExecutor", "__lastWatirAlert",
     "__fxdriver_unwrapped", "webdriver",
-    // G13: wider Selenium/Watir canon (intoli/fp-scanner lineage) that BrowserScan/sannysoft check.
+    // wider Selenium/Watir canon (intoli/fp-scanner lineage) that BrowserScan/sannysoft check.
     "__webdriver_unwrapped", "__driver_unwrapped", "__webdriver_script_function",
     "__webdriver_script_func", "_selenium", "calledSelenium", "_WEBDRIVER_ELEM_CACHE",
     "ChromeDriverw", "driver-evaluate", "webdriver-evaluate", "selenium-evaluate",
@@ -42,7 +42,7 @@
   const frameworkGlobals = () => {
     const found = WINDOW_MARKERS.filter((k) => safe(() => typeof window[k] !== "undefined", false))
       .concat(DOC_MARKERS.filter((k) => safe(() => typeof document[k] !== "undefined", false)));
-    // Sweep own names too: ChromeDriver's cdc_ key has a random suffix no list can name (G17).
+    // Sweep own names too: ChromeDriver's cdc_ key has a random suffix no list can name.
     for (const obj of [document, window]) {
       safe(() => Object.getOwnPropertyNames(obj).forEach((n) => {
         if (SUSPECT_RE.test(n) && !found.includes(n)) found.push(n);
@@ -67,7 +67,7 @@
     return fns.length > 0 && fns.every((fn) => safe(() => NATIVE_RE.test(tos.call(fn)), false));
   };
 
-  // ── G04 lie detection: stealth kits fake toString, so probe what a lie can't hide; can't run = pass ──
+  // ── lie detection: stealth kits fake toString, so probe what a lie can't hide; can't run = pass ──
 
   // Fails to "absent", the conservative answer for every use below.
   const hasOwn = (o, k) => safe(() => Object.hasOwn(o, k), false);
@@ -149,9 +149,9 @@
     return /at\s+\S*apply\b|\bapply@/.test(frames) || TRAP_ALIAS_RE.test(frames);
   }, false);
 
-  // ── v3 probes (G09/G10/G17/G22/G23): empty values are "not supplied" to Go, never evidence ──
+  // ── v3 probes: empty values are "not supplied" to Go, never evidence ──
 
-  // Per WebIDL, webdriver/plugins/languages are native getters on Navigator.prototype (G17).
+  // Per WebIDL, webdriver/plugins/languages are native getters on Navigator.prototype.
   const navProtoDescriptorsOK = () => safe(() => {
     if (typeof Navigator === "undefined" || !Navigator.prototype || typeof navigator === "undefined") return true;
     return ["webdriver", "plugins", "languages"].every((prop) => {
@@ -166,7 +166,7 @@
     });
   }, true);
 
-  // G22: runtime.sendMessage/connect must be native non-constructors; Chrome for Testing has no runtime: pass.
+  // runtime.sendMessage/connect must be native non-constructors; Chrome for Testing has no runtime: pass.
   const chromeRuntimeOK = () => safe(() => {
     if (!("chrome" in window)) return true;
     const c = window.chrome;
@@ -189,7 +189,7 @@
       Object.getOwnPropertyNames(window).slice(-50).includes("chrome");
   }, false);
 
-  // V8 stacks use " at "; SpiderMonkey and JSC "fn@url", but only SpiderMonkey has Error.fileName (G23).
+  // V8 stacks use " at "; SpiderMonkey and JSC "fn@url", but only SpiderMonkey has Error.fileName.
   const jsEngine = () => safe(() => {
     const e = new Error();
     const stack = String((e && e.stack) || "");
@@ -199,7 +199,7 @@
     return "";
   }, "");
 
-  // ICE candidate IPs via a public STUN server (G09); mDNS *.local names carry no IP. Go filters the rest.
+  // ICE candidate IPs via a public STUN server; mDNS *.local names carry no IP. Go filters the rest.
   const webrtcProbe = () => new Promise((resolve) => {
     const fallback = [];
     try {
@@ -236,7 +236,7 @@
     } catch { resolve(fallback); }
   });
 
-  // A data-URI GIF loads in any real browser (sannysoft "Broken Image Dimensions", G10). TRUE = BAD.
+  // A data-URI GIF loads in any real browser (sannysoft "Broken Image Dimensions"). TRUE = BAD.
   const imageProbe = () => new Promise((resolve) => {
     try {
       const img = new Image();
@@ -247,9 +247,9 @@
     } catch { resolve(false); }
   });
 
-  // ── v4 "env" probes (G15/G21): fail to ABSENT; only matchmedia_missing and netinfo_incoherent score ──
+  // ── v4 "env" probes: fail to ABSENT; only matchmedia_missing and netinfo_incoherent score ──
 
-  // matchMedia exists in every real browser, so its absence on a browser UA is a tell (G15).
+  // matchMedia exists in every real browser, so its absence on a browser UA is a tell.
   const mediaProbe = () => {
     const hasMM = safe(() => typeof window.matchMedia === "function", false);
     const out = { matchMedia: hasMM };
@@ -272,7 +272,7 @@
     return out;
   };
 
-  // navigator.connection is missing on most Firefox/Safari, so null is normal: "not supplied" (G21).
+  // navigator.connection is missing on most Firefox/Safari, so null is normal: "not supplied".
   const connectionProbe = () => safe(() => {
     const c = navigator.connection;
     if (!c) return null;
@@ -284,7 +284,7 @@
     return out;
   }, null);
 
-  // Quota in MB, 0 = couldn't tell; raw dump only, no incognito heuristic (G19 was skipped).
+  // Quota in MB, 0 = couldn't tell; raw dump only, no incognito heuristic.
   const storageProbe = () => safe(
     () => navigator.storage?.estimate?.().then((e) => {
       const q = e && e.quota;
@@ -310,7 +310,7 @@
     });
   };
 
-  // ClearKey EME (G21): true/false are answers; null = couldn't run, never evidence.
+  // ClearKey EME: true/false are answers; null = couldn't run, never evidence.
   const emeProbe = () => safe(
     () => {
       if (typeof navigator.requestMediaKeySystemAccess !== "function") return Promise.resolve(null);
@@ -338,7 +338,7 @@
     return env;
   };
 
-  // Go checks vendor vs renderer (G07) and GPU family vs the UA's OS (G08); "" = not supplied.
+  // Go checks vendor vs renderer and GPU family vs the UA's OS; "" = not supplied.
   const webglGPU = () => safe(() => {
     const c = document.createElement("canvas");
     const gl = c.getContext("webgl2") || c.getContext("webgl") || c.getContext("experimental-webgl");
@@ -408,7 +408,7 @@
     } catch { return true; }
   };
 
-  // Second JS context: anti-detect tools often spoof only the top frame, webdriver included (G11).
+  // Second JS context: anti-detect tools often spoof only the top frame, webdriver included.
   const iframeProbe = () => safe(() => {
     const f = document.createElement("iframe");
     f.style.display = "none";
@@ -484,7 +484,7 @@
 
   const uaData = async () => {
     const d = navigator.userAgentData;
-    // fullVersionList (G01) can reject async (NotAllowedError in a sandbox), which safe() can't catch.
+    // fullVersionList can reject async (NotAllowedError in a sandbox), which safe() can't catch.
     const hi = await safe(() => d?.getHighEntropyValues?.(["fullVersionList"])?.catch(() => null), null);
     return {
       platform: safe(() => d?.platform ?? "", ""),
@@ -515,7 +515,7 @@
       cdpMainThread: cdpTrap(),
       cdpWorker: !!worker.cdp,
       nativeToStringOK: nativeToStringOK(),
-      nativeDescriptorsOK: nativeDescriptorsOK(), // G04: false only on confirmed tamper
+      nativeDescriptorsOK: nativeDescriptorsOK(), // false only on confirmed tamper
       nativeCallNewOK: nativeCallNewOK(),
       nativeToStringProxied: nativeToStringProxied(), // inverted: true = toString is Proxy
       navMainUA: safe(() => navigator.userAgent, ""),
@@ -546,7 +546,7 @@
       fontCount: detectFonts(),
       productSub: safe(() => navigator.productSub ?? "", ""),
       engine: engineFamily(),
-      // G03: the same values from other JS contexts; empty/0 = the context didn't answer, never a signal.
+      // the same values from other JS contexts; empty/0 = the context didn't answer, never a signal.
       swUA: sw.ua || "",
       workerLanguages: worker.languages || [],
       iframeLanguages: iframe.languages || [],
@@ -562,16 +562,16 @@
       ...codecs(),
       // v3 batch: OK bools fail to pass (gated on v server-side); TRUE=BAD fields default safe.
       iframeWebdriver: iframe.webdriver === true,
-      iframeProxied: iframe.proxied === true, // G11: iframe contentWindow Proxy (true = bad)
+      iframeProxied: iframe.proxied === true, // iframe contentWindow Proxy (true = bad)
       swWebdriver: sw.webdriver === true,
-      swCDP: !!sw.cdp, // G14: CDP Error.stack trap, in Service Worker
+      swCDP: !!sw.cdp, // CDP Error.stack trap, in Service Worker
       maxTouchPoints: safe(() => navigator.maxTouchPoints ?? 0, 0),
       navProtoDescriptorsOK: navProtoDescriptorsOK(),
       chromeRuntimeOK: chromeRuntimeOK(),
-      chromeLateInjection: chromeLateInjection(), // G22: true = bad
-      jsEngine: jsEngine(), // G23: "v8" | "spidermonkey" | "jsc" | ""
-      webrtcIPs: webrtcIPs, // G09: deduped candidate IPs (mDNS skipped); [] = no signal
-      imageBroken: imageBroken, // G10: true = bad
+      chromeLateInjection: chromeLateInjection(), // true = bad
+      jsEngine: jsEngine(), // "v8" | "spidermonkey" | "jsc" | ""
+      webrtcIPs: webrtcIPs, // deduped candidate IPs (mDNS skipped); [] = no signal
+      imageBroken: imageBroken, // true = bad
       mimeTypes: safe(() => navigator.mimeTypes?.length ?? 0, 0),
       outerH: safe(() => window.outerHeight ?? 0, 0),
       innerH: safe(() => window.innerHeight ?? 0, 0),
@@ -579,7 +579,7 @@
     };
   };
 
-  // ── G46: localStorage-only history; private mode can make any access throw, so all is safe() ──
+  // ── localStorage-only history; private mode can make any access throw, so all is safe() ──
   const HISTORY_KEY = "botcheck:history";
   const HISTORY_MAX = 20;
   const VERDICT_CLASS = { human: "text-ok", suspicious: "text-warn-ink", "good-bot": "text-brand-ink" };

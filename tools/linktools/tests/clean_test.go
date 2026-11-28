@@ -16,7 +16,7 @@ func clean(t *testing.T, raw string, opt linktools.CleanOptions) *linktools.Clea
 	return res
 }
 
-// The four the research corpus found missing from ClearURLs are the point of hand-writing the table.
+// The four click IDs missing from ClearURLs are the point of hand-writing the table.
 func TestStripsTheHeadOfTheDistribution(t *testing.T) {
 	for _, key := range []string{
 		"utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term",
@@ -205,7 +205,7 @@ func TestRuleTableInvariants(t *testing.T) {
 		}
 	}
 	if len(cat.Wrappers) == 0 {
-		t.Error("no wrapper rules; A16 is the feature a non-developer uses daily")
+		t.Error("no wrapper rules; is the feature a non-developer uses daily")
 	}
 }
 

@@ -9,28 +9,6 @@ import (
 	"github.com/miekg/dns"
 )
 
-func TestMatchMXWithMTASTS(t *testing.T) {
-	cases := []struct {
-		mx       string
-		patterns []string
-		want     bool
-	}{
-		{"aspmx.l.google.com", []string{"aspmx.l.google.com"}, true},
-		{"mail.corpberry.com", []string{"*.corpberry.com"}, true},
-		{"sub.mail.corpberry.com", []string{"*.corpberry.com"}, false}, // wildcard only matches 1 label
-		{"other.org", []string{"*.corpberry.com"}, false},
-		{"", []string{"*.corpberry.com"}, false},
-		{"mail.corpberry.com", nil, false},
-	}
-
-	for _, c := range cases {
-		got := mailtools.MatchMXWithMTASTS(c.mx, c.patterns)
-		if got != c.want {
-			t.Errorf("MatchMXWithMTASTS(%q, %v) = %v, want %v", c.mx, c.patterns, got, c.want)
-		}
-	}
-}
-
 func TestCheckDANEMock(t *testing.T) {
 	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
 	if err != nil {

@@ -351,7 +351,7 @@ func TestOrdinarySlugsPassValidation(t *testing.T) {
 	}
 }
 
-// TestNoteIsBounded: the note is rendered on the operator console (§7/§8).
+// TestNoteIsBounded: the note is rendered on the operator console.
 func TestNoteIsBounded(t *testing.T) {
 	t.Parallel()
 	err := createErr(t, offlineShortener(t), linktools.CreateRequest{URL: "https://example.com/", Note: strings.Repeat("n", 300)})

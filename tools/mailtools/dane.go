@@ -81,29 +81,3 @@ func CheckDANE(ctx context.Context, mxHost string) *DANEAnalysis {
 
 	return res
 }
-
-// MatchMXWithMTASTS checks if an MX host matches published MTA-STS patterns (RFC 8461 §4.1).
-func MatchMXWithMTASTS(mxHost string, patterns []string) bool {
-	mxHost = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(mxHost), "."))
-	if mxHost == "" || len(patterns) == 0 {
-		return false
-	}
-
-	for _, p := range patterns {
-		p = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(p), "."))
-		if p == mxHost {
-			return true
-		}
-		if strings.HasPrefix(p, "*.") {
-			suffix := p[1:] // e.g. ".example.com"
-			if strings.HasSuffix(mxHost, suffix) && len(mxHost) > len(suffix) {
-				// Wildcard matches a single label on the left (RFC 8461)
-				prefix := mxHost[:len(mxHost)-len(suffix)]
-				if !strings.Contains(prefix, ".") {
-					return true
-				}
-			}
-		}
-	}
-	return false
-}
