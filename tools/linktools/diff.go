@@ -76,18 +76,12 @@ func DiffInspections(a, b *Inspection) *Diff {
 		{"fragment", a.Fragment, b.Fragment, normalizeEscapes(a.Fragment), normalizeEscapes(b.Fragment)},
 		{"user", a.User, b.User, a.User, b.User},
 		{"unwrapped target", a.Unwrapped, b.Unwrapped, a.Unwrapped, b.Unwrapped},
+		// Passwords are never captured, so only presence is compared.
+		{"password", passLabel(a.HasPass), passLabel(b.HasPass), passLabel(a.HasPass), passLabel(b.HasPass)},
 	} {
 		if f.av != f.bv {
 			d.Fields = append(d.Fields, FieldChange{Field: f.name, A: f.av, B: f.bv, Cosmetic: f.an == f.bn})
 		}
-	}
-	// Passwords are never captured, so only presence is compared.
-	if a.HasPass != b.HasPass {
-		d.Fields = append(d.Fields, FieldChange{
-			Field: "password",
-			A:     passLabel(a.HasPass),
-			B:     passLabel(b.HasPass),
-		})
 	}
 
 	// Group by key, preserving order of occurrence within each key.
@@ -207,9 +201,9 @@ func normalizeEscapes(s string) string {
 	var b strings.Builder
 	for i := 0; i < len(s); i++ {
 		if s[i] == '%' && i+2 < len(s) && isHexDigit(s[i+1]) && isHexDigit(s[i+2]) {
-			c := hexVal(s[i+1])<<4 | hexVal(s[i+2])
-			if isUnreserved(c) {
-				b.WriteByte(c)
+			c, _ := strconv.ParseUint(s[i+1:i+3], 16, 8)
+			if isUnreserved(byte(c)) {
+				b.WriteByte(byte(c))
 			} else {
 				b.WriteString(strings.ToUpper(s[i : i+3]))
 			}
@@ -219,16 +213,6 @@ func normalizeEscapes(s string) string {
 		b.WriteByte(s[i])
 	}
 	return b.String()
-}
-
-func hexVal(c byte) byte {
-	switch {
-	case c >= '0' && c <= '9':
-		return c - '0'
-	case c >= 'a' && c <= 'f':
-		return c - 'a' + 10
-	}
-	return c - 'A' + 10
 }
 
 // isUnreserved: RFC 3986 §2.3, the characters that never need escaping.

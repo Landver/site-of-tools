@@ -1,6 +1,7 @@
 package mailtools
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -87,17 +88,13 @@ func Register(e *echo.Echo, base string, svc *Service, lim *Limits) {
 }
 
 func (h *handler) vm(active, heading, desc string) map[string]any {
-	canonical := h.base
-	if active != "" && active != "index" && active != "/" {
-		canonical = h.base + "/" + strings.TrimPrefix(active, "/")
-	}
 	return map[string]any{
 		"Active":    active,
 		"Title":     heading + " — Mail Tools",
 		"Desc":      desc,
 		"Heading":   heading,
 		"Base":      h.base,
-		"Canonical": canonical,
+		"Canonical": h.base + "/" + active,
 		"Subdomain": "mail",
 	}
 }
@@ -106,6 +103,7 @@ func (h *handler) vm(active, heading, desc string) map[string]any {
 var (
 	healthKeys    = []string{"domain", "input"}
 	blacklistKeys = []string{"target", "domain", "ip", "input"}
+	classifyKeys  = []string{"input", "domain"}
 )
 
 // formOrQuery is the first of keys the request carries; FormValue reads the body, then the query.
@@ -119,70 +117,43 @@ func formOrQuery(c *echo.Context, keys ...string) string {
 }
 
 func (h *handler) health(c *echo.Context) error {
-	vm := h.vm("health", "Domain & Email Intelligence Audit", healthDesc)
-	target := formOrQuery(c, healthKeys...)
-	if target == "" {
-		if c.Request().Method == http.MethodGet {
-			return platform.Reply(c, http.StatusOK, nil, vm, "mail/health", "mail/health-result")
-		}
-		return h.badRequest(c, vm, errors.New("please provide a domain name or email address"), "mail/health")
-	}
-
-	vm["Domain"] = target
-	report, err := h.svc.AuditDomainHealth(c.Request().Context(), target)
-	if err != nil {
-		return h.badRequest(c, vm, err, "mail/health")
-	}
-
-	vm["Result"] = report
-	return platform.Reply(c, http.StatusOK, report, vm, "mail/health", "mail/health-result")
+	return h.lookupRoute(c, "health", "Domain & Email Intelligence Audit", healthDesc, "please provide a domain name or email address", "Domain", healthKeys,
+		func(ctx context.Context, s string) (any, error) { return h.svc.AuditDomainHealth(ctx, s) })
 }
 
-func (h *handler) classifyRoute(c *echo.Context, route, heading, desc, emptyErr string) error {
+func (h *handler) lookupRoute(c *echo.Context, route, heading, desc, emptyErr, field string, keys []string, run func(context.Context, string) (any, error)) error {
 	vm := h.vm(route, heading, desc)
 	tmpl := "mail/" + route
 	frag := tmpl + "-result"
-
-	input := formOrQuery(c, "input", "domain")
+	input := formOrQuery(c, keys...)
 	if input == "" {
 		if c.Request().Method == http.MethodGet {
 			return platform.Reply(c, http.StatusOK, nil, vm, tmpl, frag)
 		}
 		return h.badRequest(c, vm, errors.New(emptyErr), tmpl)
 	}
-
-	vm["Input"] = input
-	res := ActiveClassifier().Classify(input)
+	vm[field] = input
+	res, err := run(c.Request().Context(), input)
+	if err != nil {
+		return h.badRequest(c, vm, err, tmpl)
+	}
 	vm["Result"] = res
 	return platform.Reply(c, http.StatusOK, res, vm, tmpl, frag)
 }
 
+func classify(_ context.Context, s string) (any, error) { return ActiveClassifier().Classify(s), nil }
+
 func (h *handler) disposable(c *echo.Context) error {
-	return h.classifyRoute(c, "disposable", "Disposable Email & Burner Domain Checker", disposableDesc, "please provide an email or domain to verify")
+	return h.lookupRoute(c, "disposable", "Disposable Email & Burner Domain Checker", disposableDesc, "please provide an email or domain to verify", "Input", classifyKeys, classify)
 }
 
 func (h *handler) classifier(c *echo.Context) error {
-	return h.classifyRoute(c, "classifier", "Free Webmail vs Corporate Domain Classifier", classifierDesc, "please provide an email or domain to classify")
+	return h.lookupRoute(c, "classifier", "Free Webmail vs Corporate Domain Classifier", classifierDesc, "please provide an email or domain to classify", "Input", classifyKeys, classify)
 }
 
 func (h *handler) blacklist(c *echo.Context) error {
-	vm := h.vm("blacklist", "Real-Time Multi-DNSBL Reputation Checker", blacklistDesc)
-	target := formOrQuery(c, blacklistKeys...)
-	if target == "" {
-		if c.Request().Method == http.MethodGet {
-			return platform.Reply(c, http.StatusOK, nil, vm, "mail/blacklist", "mail/blacklist-result")
-		}
-		return h.badRequest(c, vm, errors.New("please provide an IP address or hostname to audit"), "mail/blacklist")
-	}
-
-	vm["Target"] = target
-	rep, err := h.svc.DNSBL(c.Request().Context(), target)
-	if err != nil {
-		return h.badRequest(c, vm, err, "mail/blacklist")
-	}
-
-	vm["Result"] = rep
-	return platform.Reply(c, http.StatusOK, rep, vm, "mail/blacklist", "mail/blacklist-result")
+	return h.lookupRoute(c, "blacklist", "Real-Time Multi-DNSBL Reputation Checker", blacklistDesc, "please provide an IP address or hostname to audit", "Target", blacklistKeys,
+		func(ctx context.Context, s string) (any, error) { return h.svc.DNSBL(ctx, s) })
 }
 
 func (h *handler) dmarc(c *echo.Context) error {

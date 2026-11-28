@@ -62,21 +62,8 @@ var (
 	}
 )
 
-func extractAuthVerdict(val, proto string) string {
-	var re *regexp.Regexp
-	switch proto {
-	case "spf":
-		re = reSPF
-	case "dkim":
-		re = reDKIM
-	case "dmarc":
-		re = reDMARC
-	case "arc":
-		re = reARC
-	default:
-		return ""
-	}
-	if m := re.FindStringSubmatch(strings.ToLower(val)); len(m) > 1 {
+func authVerdict(re *regexp.Regexp, val string) string {
+	if m := re.FindStringSubmatch(strings.ToLower(val)); m != nil {
 		return m[1]
 	}
 	return ""
@@ -126,10 +113,10 @@ func AnalyzeARC(rawHeaders string) (*ARCSummary, error) {
 		default:
 			present = &h.ResultsPresent
 			h.AuthResults = val
-			h.SPFResult = extractAuthVerdict(val, "spf")
-			h.DKIMResult = extractAuthVerdict(val, "dkim")
-			h.DMARCResult = extractAuthVerdict(val, "dmarc")
-			h.ARCResult = extractAuthVerdict(val, "arc")
+			h.SPFResult = authVerdict(reSPF, val)
+			h.DKIMResult = authVerdict(reDKIM, val)
+			h.DMARCResult = authVerdict(reDMARC, val)
+			h.ARCResult = authVerdict(reARC, val)
 		}
 		if *present && !slices.Contains(dups[i], name) {
 			dups[i] = append(dups[i], name)

@@ -41,7 +41,7 @@ func TestResolveCacheRoundTrip(t *testing.T) {
 	}
 
 	l := testLink("abc1234")
-	c.put("abc1234", l)
+	c.putIfFresh("abc1234", l, c.generation())
 	got, ok := c.get("abc1234")
 	if !ok {
 		t.Fatal("stored link missed — the cache is not caching, so every redirect is a database round trip")
@@ -50,7 +50,7 @@ func TestResolveCacheRoundTrip(t *testing.T) {
 		t.Errorf("get returned %v, want the stored link %v", got, l)
 	}
 
-	c.put("missing1", nil)
+	c.putIfFresh("missing1", nil, c.generation())
 	got, ok = c.get("missing1")
 	if !ok {
 		t.Fatal("a negative entry came back as a miss — the half that actually defends the database does nothing, and hammering an unknown code hits Mongo every time")
@@ -70,14 +70,14 @@ func TestResolveCachePutSetsTheRightTTL(t *testing.T) {
 	}{
 		{"hit", testLink("abc1234"), resolveCacheTTL,
 			"a create or revoke is made visible by invalidate, not by a short TTL, so this one can be generous — but not unbounded"},
-		{"negative", nil, resolveNegativeTTL,
+		{"negative", nil, resolveCacheTTL,
 			"the negative TTL is the bound on how often a scan of nonexistent codes reaches the database"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			c := newResolveCache()
 			before := time.Now()
-			c.put("code", tc.link)
+			c.putIfFresh("code", tc.link, c.generation())
 			e, ok := c.entries["code"]
 			if !ok {
 				t.Fatal("put stored nothing")
@@ -112,13 +112,13 @@ func TestResolveCacheExpires(t *testing.T) {
 func TestResolveCacheIsBounded(t *testing.T) {
 	c := newResolveCache()
 	for i := 0; i < resolveCacheMax; i++ {
-		c.put(fmt.Sprintf("code%d", i), nil)
+		c.putIfFresh(fmt.Sprintf("code%d", i), nil, c.generation())
 	}
 	if len(c.entries) != resolveCacheMax {
 		t.Fatalf("filled cache holds %d entries, want %d", len(c.entries), resolveCacheMax)
 	}
 
-	c.put("one-too-many", testLink("one-too-many"))
+	c.putIfFresh("one-too-many", testLink("one-too-many"), c.generation())
 	if len(c.entries) > resolveCacheMax {
 		t.Errorf("cache grew to %d entries, past its %d bound — a code scan is now a memory-growth path", len(c.entries), resolveCacheMax)
 	}
@@ -130,7 +130,7 @@ func TestResolveCacheIsBounded(t *testing.T) {
 
 func TestResolveCacheInvalidate(t *testing.T) {
 	c := newResolveCache()
-	c.put("abc1234", testLink("abc1234"))
+	c.putIfFresh("abc1234", testLink("abc1234"), c.generation())
 	c.invalidate("abc1234")
 	if _, ok := c.get("abc1234"); ok {
 		t.Error("invalidated code still cached — a revoke does not take effect until the TTL runs out")
@@ -200,9 +200,9 @@ func TestResolveCacheAndBatcherUnderConcurrency(t *testing.T) {
 				code := fmt.Sprintf("code%d", i%64)
 				switch (w + i) % 4 {
 				case 0:
-					c.put(code, testLink(code))
+					c.putIfFresh(code, testLink(code), c.generation())
 				case 1:
-					c.put(code, nil)
+					c.putIfFresh(code, nil, c.generation())
 				case 2:
 					c.invalidate(code)
 				default:

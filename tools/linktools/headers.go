@@ -219,12 +219,6 @@ var requestOnly = map[string]bool{
 // requestPseudo are the HTTP/2 and HTTP/3 pseudo-headers DevTools shows on a request.
 var requestPseudo = map[string]bool{"method": true, "path": true, "authority": true, "scheme": true, "protocol": true}
 
-func isRequestHeader(name string) bool {
-	n := strings.ToLower(name)
-	return requestOnly[n] || strings.HasPrefix(n, "sec-fetch-") || strings.HasPrefix(n, "sec-ch-") ||
-		strings.HasPrefix(n, "access-control-request-")
-}
-
 // ParseRawHeaders parses pasted response headers (curl -i, DevTools). A paste with request headers in it
 // is refused: audited as an answer, it could only report every response header as missing.
 func ParseRawHeaders(raw string) (*HeadersReport, error) {
@@ -272,7 +266,8 @@ func ParseRawHeaders(raw string) (*HeadersReport, error) {
 		if !ok || key == "" {
 			continue
 		}
-		if isRequestHeader(key) {
+		if n := strings.ToLower(key); requestOnly[n] || strings.HasPrefix(n, "sec-fetch-") ||
+			strings.HasPrefix(n, "sec-ch-") || strings.HasPrefix(n, "access-control-request-") {
 			note(http.CanonicalHeaderKey(key))
 		}
 		headers.Add(key, strings.TrimSpace(val))

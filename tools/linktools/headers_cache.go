@@ -106,11 +106,6 @@ func lifetime(v string) (int, string) {
 	return 0, "0s (invalid value: stale)"
 }
 
-// heuristicStatus: the codes RFC 9110 §15.1 makes cacheable without explicit freshness.
-func heuristicStatus(code int) bool {
-	return slices.Contains([]int{200, 203, 204, 206, 300, 301, 308, 404, 405, 410, 414, 501}, code)
-}
-
 // AnalyzeCache inspects headers for RFC 9111 HTTP caching and RFC 9213 CDN-Cache-Control.
 func AnalyzeCache(statusCode int, h http.Header) CacheAnalysis {
 	ccList, cc := parseDirectives("Cache-Control", h.Get("Cache-Control"))
@@ -161,8 +156,9 @@ func AnalyzeCache(statusCode int, h http.Header) CacheAnalysis {
 		} else {
 			ttl.BrowserTTLHuman = "0s (expired)"
 		}
-	// RFC 9111 §4.2.2: browsers guess from Last-Modified only for a status cacheable by default, or public.
-	case lmErr == nil && (statusCode == 0 || heuristicStatus(statusCode) || ttl.Public):
+	// RFC 9111 §4.2.2: browsers guess from Last-Modified only for a status cacheable by default (RFC 9110 §15.1), or public.
+	case lmErr == nil && (statusCode == 0 || ttl.Public ||
+		slices.Contains([]int{200, 203, 204, 206, 300, 301, 308, 404, 405, 410, 414, 501}, statusCode)):
 		ttl.Heuristic = true
 		ttl.BrowserTTLHuman, ttl.BrowserSource = "Heuristic", "Last-Modified"
 	default:

@@ -19,7 +19,7 @@ var asOperator = map[string]string{"Accept": "text/html", "HX-Request": "true", 
 // Each page includes partials/copy itself, and a button without it looks fine but does nothing.
 func TestEveryCopyButtonHasTheScriptBehindIt(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 
 	for _, target := range []string{
 		"/?u=HTTPS%3A%2F%2FExample.com%2Fp%3Fa%3D1", // canonical form differs, so it has a card and a Copy
@@ -58,7 +58,7 @@ func TestEveryCopyButtonHasTheScriptBehindIt(t *testing.T) {
 func TestCopyOffersTheWholeShortURL(t *testing.T) {
 	ctx := context.Background()
 	short, store := liveShortener(t, ctx)
-	e := newLinkApp(t, nil, short)
+	e := newLinkApp(t, nil, short, nil)
 
 	req := httptest.NewRequest(http.MethodPost, "/short",
 		strings.NewReader(`{"url":"https://example.com/made","slug":"copytest"}`))

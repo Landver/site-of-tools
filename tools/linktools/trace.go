@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
-	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
@@ -12,6 +11,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -253,11 +253,7 @@ func (ch *Chain) liftLastHop() {
 			continue
 		}
 		lifted = true
-		dup := false
-		for _, have := range ch.Notes {
-			dup = dup || have.Title == n.Title
-		}
-		if !dup {
+		if !slices.ContainsFunc(ch.Notes, func(have Note) bool { return have.Title == n.Title }) {
 			ch.Notes = append(ch.Notes, n)
 		}
 	}
@@ -278,11 +274,7 @@ func (ch *Chain) liftLastHop() {
 func (h Hop) Unlisted(findings []Note) []Note {
 	var out []Note
 	for _, n := range h.Notes {
-		listed := false
-		for _, f := range findings {
-			listed = listed || f.Title == n.Title
-		}
-		if !listed {
+		if !slices.ContainsFunc(findings, func(f Note) bool { return f.Title == n.Title }) {
 			out = append(out, n)
 		}
 	}
@@ -471,12 +463,8 @@ func transportNote(ctx context.Context, err error) Note {
 			fmt.Sprintf("No response within %s. The chain stops here; it is not finished.", hopTimeout)}
 	}
 	var certErr *tls.CertificateVerificationError
-	var hostErr x509.HostnameError
-	var authErr x509.UnknownAuthorityError
-	var invErr x509.CertificateInvalidError
 	var recErr tls.RecordHeaderError
-	if errors.As(err, &certErr) || errors.As(err, &hostErr) || errors.As(err, &authErr) ||
-		errors.As(err, &invErr) || errors.As(err, &recErr) {
+	if errors.As(err, &certErr) || errors.As(err, &recErr) {
 		return Note{SevFail, "TLS verification failed",
 			clipCause(err) + ". This is the finding, not an obstacle: the trace stops rather than retrying over plain HTTP or ignoring the certificate."}
 	}
@@ -522,16 +510,10 @@ func afterColon(err error) string {
 
 // continuesElsewhere: the terminal hop's notes say the chain doesn't settle, so Final stays empty.
 func continuesElsewhere(notes []Note) bool {
-	for _, n := range notes {
-		switch n.Title {
-		case "Refresh header, not a redirect", "Meta refresh, not a redirect",
-			"JavaScript redirect, not followed", "Refused before connecting",
-			"TLS verification failed", "The host does not resolve", "This hop timed out",
-			"Ran out of time", "The request failed", "Could not build the request":
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(notes, func(n Note) bool {
+		return n.Severity == SevFail || n.Title == "Refresh header, not a redirect" ||
+			n.Title == "Meta refresh, not a redirect" || n.Title == "JavaScript redirect, not followed"
+	})
 }
 
 // wantsBody: HTML or no Content-Type may hide a redirect; a refusal page is worth reading regardless.
@@ -546,9 +528,6 @@ func wantsBody(contentType string, status int) bool {
 
 // metaRefresh tokenises (the markup is hostile) and stops at <body>, so the scan is bounded by the head.
 func metaRefresh(body []byte) (string, bool) {
-	if len(body) == 0 {
-		return "", false
-	}
 	z := html.NewTokenizer(bytes.NewReader(body))
 	for {
 		switch z.Next() {
@@ -556,11 +535,9 @@ func metaRefresh(body []byte) (string, bool) {
 			return "", false
 		case html.StartTagToken, html.SelfClosingTagToken:
 			name, hasAttr := z.TagName()
-			switch string(name) {
-			case "body":
+			if string(name) == "body" {
 				return "", false
-			case "meta":
-			default:
+			} else if string(name) != "meta" {
 				continue
 			}
 			var equiv, content string
@@ -584,9 +561,6 @@ func metaRefresh(body []byte) (string, bool) {
 
 // parseRefresh reads "5; url=..."; false when there is no target, which is a self-reload.
 func parseRefresh(v string) (string, bool) {
-	if v == "" {
-		return "", false
-	}
 	_, rest, ok := strings.Cut(v, ";")
 	if !ok {
 		return "", false
@@ -613,9 +587,6 @@ var jsRedirectTargets = []string{"location.href", "window.location", "document.l
 
 // jsRedirect is a heuristic that errs eager: missing one would name a shim as the destination.
 func jsRedirect(body []byte) (string, bool) {
-	if len(body) == 0 {
-		return "", false
-	}
 	s := strings.ToLower(string(body))
 	for _, call := range []string{"location.replace(", "location.assign("} {
 		if strings.Contains(s, call) {
@@ -703,12 +674,10 @@ func botWall(h http.Header, body []byte) (string, bool) {
 			}
 		}
 	}
-	if len(body) > 0 {
-		lb := strings.ToLower(string(body))
-		for needle, what := range botWallBody {
-			if strings.Contains(lb, needle) {
-				return what, true
-			}
+	lb := strings.ToLower(string(body))
+	for needle, what := range botWallBody {
+		if strings.Contains(lb, needle) {
+			return what, true
 		}
 	}
 	return "", false
@@ -716,9 +685,6 @@ func botWall(h http.Header, body []byte) (string, bool) {
 
 // absolute feeds a note, never a fetch, so an unresolvable target is shown as written.
 func absolute(base, target string) string {
-	if target == "" {
-		return target
-	}
 	b, err := url.Parse(base)
 	if err != nil {
 		return target

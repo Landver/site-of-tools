@@ -56,11 +56,9 @@ const (
 )
 
 var (
-	// ErrInvalidTarget: a destination we will never redirect to. 400.
 	ErrInvalidTarget = errors.New("destination URL not allowed")
 	// ErrInvalidSlug: malformed, reserved, or shaped like a generated code. 400.
 	ErrInvalidSlug = errors.New("custom code not allowed")
-	// ErrInvalidNote: note over the cap. 400.
 	ErrInvalidNote = errors.New("note is too long")
 	// ErrSlugTaken: 409, never a silent suffix; whoever asked for q4-report will paste q4-report.
 	ErrSlugTaken = errors.New("that code is already taken")
@@ -300,7 +298,8 @@ func (s *Shortener) RecordHit(code string) {
 	if s == nil {
 		return
 	}
-	s.store.RecordHit(code)
+	// Queued, never a goroutine per hit, which would make a burst a pool-exhaustion primitive.
+	s.store.hits.record(code)
 }
 
 // Revoke only soft-deletes: a freed slug, re-registered, would silently redirect every old copy of the link.
@@ -408,23 +407,11 @@ func validateSlug(slug string) (string, error) {
 	if reservedSlugs[s] {
 		return "", fmt.Errorf("%w: %q is reserved for a page name", ErrInvalidSlug, s)
 	}
-	if isGeneratedShape(s) {
+	// Refuse slugs newCode could produce, keeping the two namespaces apart.
+	if len(s) == codeLength && strings.Trim(s, base58Alphabet) == "" {
 		return "", fmt.Errorf("%w: %q looks like a generated code; make it longer or shorter, or add a hyphen", ErrInvalidSlug, s)
 	}
 	return s, nil
-}
-
-// isGeneratedShape flags slugs newCode could produce, keeping the two namespaces apart.
-func isGeneratedShape(s string) bool {
-	if len(s) != codeLength {
-		return false
-	}
-	for _, r := range s {
-		if !strings.ContainsRune(base58Alphabet, r) {
-			return false
-		}
-	}
-	return true
 }
 
 // validateCode answers an impossible key as a miss, so probing it tells an attacker nothing new.
@@ -459,23 +446,11 @@ func publicHostnameShape(host string) error {
 		}
 	}
 	tld := labels[len(labels)-1]
-	if allDigits(tld) {
+	if strings.Trim(tld, "0123456789") == "" {
 		return fmt.Errorf("%q ends in a numeric label, so it is an address in disguise, not a hostname", host)
 	}
 	if len(tld) > 1 && (tld[0] == '0' || strings.HasPrefix(tld, "0x")) {
 		return fmt.Errorf("%q ends in an octal or hex label, so it is an address in disguise", host)
 	}
 	return nil
-}
-
-func allDigits(s string) bool {
-	if s == "" {
-		return false
-	}
-	for _, r := range s {
-		if r < '0' || r > '9' {
-			return false
-		}
-	}
-	return true
 }

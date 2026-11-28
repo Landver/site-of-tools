@@ -10,9 +10,6 @@ import (
 // normalises, and a part that can't be written back faithfully is an error, never a near miss.
 // Input and empty pairs ("?a=1&&b=2") are deliberately not reproduced.
 func (s *Service) Rebuild(in *Inspection) (string, error) {
-	if in == nil {
-		return "", fmt.Errorf("nothing to rebuild")
-	}
 	if in.HasPass {
 		// The password is never stored; leaving it out would hand over a different URL that looks fine.
 		return "", fmt.Errorf("this URL carries a password in its userinfo, which is never stored, so it cannot be rebuilt")
@@ -140,26 +137,14 @@ func writeBack(dec, raw string) string {
 		return dec
 	}
 	// An edit, or text like a bare "&" no query could hold unescaped; only encoding survives a re-parse.
-	return encodeQuery(dec)
+	// A space goes as "%20", not "+", which readers disagree on (space or plus).
+	return strings.ReplaceAll(url.QueryEscape(dec), "+", "%20")
 }
 
 // querySafe passes bytes above 0x7F (RawQuery keeps pasted UTF-8 byte-for-byte, so it returns as
 // pasted) and "%" and "+", which writeBack needs for "%zz".
 func querySafe(s string) bool {
-	if strings.ContainsAny(s, "&# ") {
-		return false
-	}
-	for i := 0; i < len(s); i++ {
-		if s[i] < 0x20 || s[i] == 0x7f {
-			return false
-		}
-	}
-	return true
-}
-
-// encodeQuery writes a space as "%20", not "+", which readers disagree on (space or plus).
-func encodeQuery(s string) string {
-	return strings.ReplaceAll(url.QueryEscape(s), "+", "%20")
+	return !strings.ContainsFunc(s, func(r rune) bool { return r < 0x20 || r == 0x7f || strings.ContainsRune("&# ", r) })
 }
 
 // rebuildFragment prefers FragParams: Fragment is already decoded and would lose their escaping.

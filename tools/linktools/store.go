@@ -46,7 +46,7 @@ type Link struct {
 // linkRetention is long on purpose: while an expired row exists, its code can't be re-registered.
 const linkRetention = 10 * 365 * 24 * time.Hour
 
-// LinkStore is nil-safe: a nil one (Mongo off) reports ErrDisabled or nothing.
+// LinkStore is reached only through a non-nil Shortener; a nil one (Mongo off) is safe to IndexError and Close.
 type LinkStore struct {
 	coll *mongo.Collection
 	// indexErr: why the unique index on {code:1} is missing, if it is.
@@ -88,12 +88,6 @@ func (s *LinkStore) IndexError() error {
 
 // Insert refuses without the unique index: an unarbitrated collision would cross two people's links.
 func (s *LinkStore) Insert(ctx context.Context, l *Link) error {
-	if s == nil {
-		return ErrDisabled
-	}
-	if l == nil || l.Code == "" {
-		return errors.New("link has no code")
-	}
 	if s.indexErr != nil {
 		return fmt.Errorf("unique index on %s.code is missing: %w", linksCollection, s.indexErr)
 	}
@@ -110,9 +104,6 @@ func (s *LinkStore) Insert(ctx context.Context, l *Link) error {
 
 // ByCode is case-sensitive: base58 codes differ by case, so folding would merge two namespaces.
 func (s *LinkStore) ByCode(ctx context.Context, code string) (*Link, error) {
-	if s == nil {
-		return nil, ErrDisabled
-	}
 	// Negatives too, or hammering a missing code costs a FindOne per request.
 	if l, ok := s.cache.get(code); ok {
 		if l == nil {
@@ -141,9 +132,6 @@ func (s *LinkStore) ByCode(ctx context.Context, code string) (*Link, error) {
 
 // Recent sorts without an index: the corpus is small and key-gated, so a scan beats a second index.
 func (s *LinkStore) Recent(ctx context.Context, n int64) ([]Link, error) {
-	if s == nil {
-		return nil, nil
-	}
 	cur, err := s.coll.Find(ctx, bson.D{}, options.Find().
 		SetSort(bson.D{{Key: "created_at", Value: -1}}).
 		SetLimit(n))
@@ -151,17 +139,12 @@ func (s *LinkStore) Recent(ctx context.Context, n int64) ([]Link, error) {
 		return nil, err
 	}
 	var out []Link
-	if err := cur.All(ctx, &out); err != nil {
-		return nil, err
-	}
-	return out, nil
+	err = cur.All(ctx, &out)
+	return out, err
 }
 
 // Revoke soft-deletes: a freed slug re-registered elsewhere would hijack every copy of the old link.
 func (s *LinkStore) Revoke(ctx context.Context, code string, at time.Time) error {
-	if s == nil {
-		return ErrDisabled
-	}
 	res, err := s.coll.UpdateOne(ctx,
 		bson.D{{Key: "code", Value: code}},
 		bson.D{{Key: "$set", Value: bson.D{{Key: "revoked_at", Value: at}}}})
@@ -174,15 +157,6 @@ func (s *LinkStore) Revoke(ctx context.Context, code string, at time.Time) error
 	// Revocation must never wait out a cache TTL.
 	s.cache.invalidate(code)
 	return nil
-}
-
-// RecordHit counts off the request path: a lost hit count is acceptable, a slowed redirect is not.
-func (s *LinkStore) RecordHit(code string) {
-	if s == nil || code == "" {
-		return
-	}
-	// Queued, never a goroutine per hit, which would make a burst a pool-exhaustion primitive.
-	s.hits.record(code)
 }
 
 // Close drains the pending hit counts on shutdown.

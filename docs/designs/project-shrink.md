@@ -1,7 +1,9 @@
 # Project-wide shrink of site-of-tools
 
 *   **Author:** Stas
-*   **Status:** Proposed (revised after review)
+*   **Status:** Done. PR A, B and C shipped; the PR C pilot saved 2.3% of
+    link+mail Go bytes (357,999 → 349,805), under the 10% gate, so PR D
+    onwards is not done.
 *   **Date:** 2026-11-28
 
 ## Overview

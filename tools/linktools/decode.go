@@ -125,10 +125,7 @@ func jwtPayload(s string) (string, bool) {
 	if json.Unmarshal(hdr, &h) != nil || json.Unmarshal(pay, &p) != nil {
 		return "", false
 	}
-	out, err := json.MarshalIndent(map[string]any{"header": h, "payload": p}, "", "  ")
-	if err != nil {
-		return "", false
-	}
+	out, _ := json.MarshalIndent(map[string]any{"header": h, "payload": p}, "", "  ")
 	return string(out), true
 }
 
@@ -142,27 +139,18 @@ func prettyJSON(s string) (string, bool) {
 	if err := json.Unmarshal([]byte(t), &v); err != nil {
 		return "", false
 	}
-	out, err := json.MarshalIndent(v, "", "  ")
-	if err != nil {
-		return "", false
-	}
+	out, _ := json.MarshalIndent(v, "", "  ")
 	return string(out), true
 }
 
 // classify is best-effort and advisory; nothing downstream depends on getting it right.
 func classify(v string) Kind {
-	if v == "" {
-		return ""
-	}
 	switch {
 	case uuidRe.MatchString(v):
 		return KindUUID
 	case jwtRe.MatchString(v):
 		return KindJWT
-	case v == "true" || v == "false" || v == "1" || v == "0":
-		if v == "1" || v == "0" {
-			return KindNumber
-		}
+	case v == "true" || v == "false":
 		return KindBool
 	case mailRe.MatchString(v):
 		return KindEmail
@@ -179,10 +167,8 @@ func classify(v string) Kind {
 	if u, err := url.Parse(v); err == nil && u.Scheme != "" && u.Host != "" {
 		return KindURL
 	}
-	if t := strings.TrimSpace(v); len(t) > 1 && (t[0] == '{' || t[0] == '[') {
-		if json.Valid([]byte(t)) {
-			return KindJSON
-		}
+	if t := strings.TrimSpace(v); len(t) > 1 && (t[0] == '{' || t[0] == '[') && json.Valid([]byte(t)) {
+		return KindJSON
 	}
 	if hexRe.MatchString(v) {
 		return KindHex
@@ -217,13 +203,7 @@ func encodedLooking(v string) bool {
 // isTimestamp accepts Unix seconds or ms in 2001-2286 only, so ordinary ids aren't mislabelled.
 func isTimestamp(n int64) bool {
 	const lo, hi = 1_000_000_000, 9_999_999_999
-	if n >= lo && n <= hi {
-		return true
-	}
-	if n >= lo*1000 && n <= hi*1000 {
-		return true
-	}
-	return false
+	return n >= lo && n <= hi || n >= lo*1000 && n <= hi*1000
 }
 
 // printable rejects control characters, which is how base64 of binary is refused.

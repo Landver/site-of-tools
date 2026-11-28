@@ -9,6 +9,8 @@ import (
 	"unicode/utf8"
 
 	"golang.org/x/net/html"
+
+	"github.com/Landver/site-of-tools/platform"
 )
 
 // Extraction is every URL found in pasted text; nothing is fetched, unlike the surveyed tools.
@@ -30,7 +32,6 @@ type ExtractedURL struct {
 	Flags     []Note   `json:"flags,omitempty"`
 }
 
-// Source values, named rather than inlined because the template branches on them.
 const (
 	SourceHTML     = "html"
 	SourceMarkdown = "markdown"
@@ -104,11 +105,8 @@ func (s *Service) Extract(text string) (*Extraction, error) {
 	for i := range out.URLs {
 		row := &out.URLs[i]
 		row.Flags = auditLink(row.URL, row.Anchors)
-		for _, f := range row.Flags {
-			if f.Severity == SevFail || f.Severity == SevWarn {
-				worth++
-				break
-			}
+		if slices.ContainsFunc(row.Flags, func(f Note) bool { return f.Severity == SevFail || f.Severity == SevWarn }) {
+			worth++
 		}
 	}
 	if worth > 0 {
@@ -192,7 +190,7 @@ func auditLink(raw string, anchors []string) []Note {
 }
 
 // textHostRe: link text that reads as a bare domain, optionally with a path.
-var textHostRe = regexp.MustCompile(`(?i)^(?:www\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,}(?:[/?#]\S*)?$`)
+var textHostRe = regexp.MustCompile(`(?i)^((?:www\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,})(?:[/?#]\S*)?$`)
 
 // hostInText is the host a link text claims to be, or "".
 func hostInText(a string) string {
@@ -203,13 +201,11 @@ func hostInText(a string) string {
 		}
 		return ""
 	}
-	if !textHostRe.MatchString(a) {
+	m := textHostRe.FindStringSubmatch(a)
+	if m == nil {
 		return ""
 	}
-	host, _, _ := strings.Cut(a, "/")
-	host, _, _ = strings.Cut(host, "?")
-	host, _, _ = strings.Cut(host, "#")
-	return strings.ToLower(host)
+	return strings.ToLower(m[1])
 }
 
 // sameSite: the link goes where its text says or to a subdomain; paypal.com.example.net is not paypal.com.
@@ -372,11 +368,7 @@ func trimTrailingPunct(s string) string {
 
 // tidyAnchor collapses link text to one capped line so alt text can't push the URL off screen.
 func tidyAnchor(s string) string {
-	s = strings.Join(strings.Fields(s), " ")
-	if len(s) > maxAnchorText {
-		s = truncateUTF8(s, maxAnchorText-1) + "…"
-	}
-	return s
+	return platform.Clip(strings.Join(strings.Fields(s), " "), maxAnchorText)
 }
 
 // truncateUTF8 cuts s to at most n bytes without splitting a rune.

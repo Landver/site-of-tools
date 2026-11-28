@@ -25,36 +25,19 @@ const (
 	ClassAffiliate              // pays someone: listed, and OFF by default
 )
 
-func (c Class) String() string {
-	switch c {
-	case ClassClick:
-		return "click"
-	case ClassSession:
-		return "session"
-	case ClassPerson:
-		return "person"
-	case ClassAffiliate:
-		return "affiliate"
-	}
-	return "unknown"
-}
+func (c Class) String() string { return [...]string{"click", "session", "person", "affiliate"}[c] }
 
 // MarshalText makes the JSON say "person", not 2.
 func (c Class) MarshalText() ([]byte, error) { return []byte(c.String()), nil }
 
 // why explains every removal, so Removal.Why is never empty.
 func (c Class) why() string {
-	switch c {
-	case ClassClick:
-		return "identifies a single ad click; nothing you can see depends on it"
-	case ClassSession:
-		return "records the visit, placement or share that brought you here"
-	case ClassPerson:
-		return "identifies you as an individual to the vendor that set it"
-	case ClassAffiliate:
-		return "attributes a sale to whoever published the link"
-	}
-	return "tracking"
+	return [...]string{
+		"identifies a single ad click; nothing you can see depends on it",
+		"records the visit, placement or share that brought you here",
+		"identifies you as an individual to the vendor that set it",
+		"attributes a sale to whoever published the link",
+	}[c]
 }
 
 // Rule is one tracking-table entry; ambiguous names (ref) ship host-scoped or not at all:
@@ -79,15 +62,7 @@ func (r Rule) applies(host string, affiliate bool) bool {
 }
 
 func coversHost(hosts []string, host string) bool {
-	if len(hosts) == 0 {
-		return true
-	}
-	for _, h := range hosts {
-		if matchHost(host, h) {
-			return true
-		}
-	}
-	return false
+	return len(hosts) == 0 || slices.ContainsFunc(hosts, func(h string) bool { return matchHost(host, h) })
 }
 
 // name is printed beside every deletion and lands in Param.Tracking for Inspect.
@@ -305,19 +280,7 @@ const (
 	ShapeCustom                 // urldefense, AMP — needs code
 )
 
-func (s Shape) String() string {
-	switch s {
-	case ShapeParam:
-		return "param"
-	case ShapeBareQuery:
-		return "bare-query"
-	case ShapePathTail:
-		return "path-tail"
-	case ShapeCustom:
-		return "custom"
-	}
-	return "unknown"
-}
+func (s Shape) String() string { return [...]string{"param", "bare-query", "path-tail", "custom"}[s] }
 
 func (s Shape) MarshalText() ([]byte, error) { return []byte(s.String()), nil }
 
@@ -495,31 +458,18 @@ var (
 	denyByName, denyPrefixes         = splitPrefixExact(denyList, func(d Deny) (string, bool) { return d.Param, d.Prefix })
 )
 
-// denyReason reports why key must never be stripped on host; consulted before any rule.
-func denyReason(key, host string) (string, bool) {
-	k := strings.ToLower(key)
-	for _, d := range denyByName[k] {
-		if d.covers(host) {
-			return d.Why, true
-		}
-	}
-	for _, d := range denyPrefixes {
-		if strings.HasPrefix(k, d.Param) && d.covers(host) {
-			return d.Why, true
-		}
-	}
-	return "", false
-}
-
-func (d Deny) covers(host string) bool {
-	return coversHost(d.Hosts, host)
-}
-
 // lookupTracking finds the rule that would strip key on host; exact names win over prefixes.
 func lookupTracking(key, host string, affiliate bool) (Rule, bool) {
 	k := strings.ToLower(key)
-	if _, denied := denyReason(k, host); denied {
-		return Rule{}, false
+	for _, d := range denyByName[k] {
+		if coversHost(d.Hosts, host) {
+			return Rule{}, false
+		}
+	}
+	for _, d := range denyPrefixes {
+		if strings.HasPrefix(k, d.Param) && coversHost(d.Hosts, host) {
+			return Rule{}, false
+		}
 	}
 	for _, r := range trackingByName[k] {
 		if r.applies(host, affiliate) {
@@ -540,14 +490,8 @@ func wrappersFor(host, path string) []Wrapper {
 	path = strings.ToLower(path)
 	var out []Wrapper
 	for _, w := range wrappers {
-		if w.Path != "" && !strings.HasPrefix(path, strings.ToLower(w.Path)) {
-			continue
-		}
-		for _, h := range w.Hosts {
-			if matchHost(host, h) {
-				out = append(out, w)
-				break
-			}
+		if strings.HasPrefix(path, strings.ToLower(w.Path)) && coversHost(w.Hosts, host) {
+			out = append(out, w)
 		}
 	}
 	return out
@@ -558,9 +502,6 @@ func wrappersFor(host, path string) []Wrapper {
 // list of every ccTLD is wrong the week after it is written.
 func matchHost(host, pattern string) bool {
 	host = strings.ToLower(strings.TrimSuffix(host, "."))
-	if host == "" || pattern == "" {
-		return false
-	}
 	pattern = strings.TrimPrefix(strings.ToLower(pattern), "*.")
 	if strings.HasSuffix(pattern, ".") {
 		return matchRegistrable(host, strings.TrimSuffix(pattern, "."))

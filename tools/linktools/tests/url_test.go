@@ -231,7 +231,7 @@ func TestJWTNeverClaimsVerification(t *testing.T) {
 	if !json.Valid([]byte(p.Layers[0].Value)) {
 		t.Errorf("the decoded JWT is not clean JSON: %q", p.Layers[0].Value)
 	}
-	page := request(t, newLinkApp(t, nil, nil), http.MethodGet, "/?u="+url.QueryEscape("https://example.com/?t="+jwt), asHTML)
+	page := request(t, newLinkApp(t, nil, nil, nil), http.MethodGet, "/?u="+url.QueryEscape("https://example.com/?t="+jwt), asHTML)
 	if !strings.Contains(page.Body.String(), "signature not verified") {
 		t.Error("the page shows a decoded JWT without saying the signature was not verified")
 	}
