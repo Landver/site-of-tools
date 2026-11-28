@@ -39,6 +39,14 @@ the §5 env vars. Check with
 and a claude.ai custom connector; the `Origin` it logs (`mcp: foreign Origin`)
 seeds the Origin allowlist.
 
+**speed.corpberry.com** moves bulk bytes on `/__down` and `/__up`; its block
+needs, on those locations, `proxy_buffering off; proxy_request_buffering off;
+gzip off; client_max_body_size 32m; client_body_timeout 15s;
+proxy_read_timeout 60s; proxy_send_timeout 60s;` (buffering would time nginx,
+not the visitor; gzip would inflate results), in its own `server{}`
+(`conf.d/speed.corpberry.com.conf`); Cloudflare needs a "bypass cache" Cache
+Rule on its hostname. `SPEEDTEST_DAILY_GB=0` turns transfers off.
+
 ## 4. Client-IP trust model
 
 Client IP = `CF-Connecting-IP`, then trusted `X-Forwarded-For`, then

@@ -49,7 +49,7 @@ of its `subdomains` list and hands the Host → app map to
 
 - Host keys come from config (`cfg.VHost`): `*.localhost:8080` in dev (v5 matches
   the port too), bare domains in prod.
-- Hosts: apex (`site`), `ip.`, `botcheck.`, `dns.`, `link.`, `cipher.`, `mail.`, `mcp.`.
+- Hosts: apex (`site`), `ip.`, `botcheck.`, `dns.`, `link.`, `cipher.`, `mail.`, `mcp.`, `speed.`.
   The same list feeds the outbound guards' deny list.
 - New subdomain = one list entry + its `Register` + an nginx block. Never a new
   service.
@@ -137,7 +137,7 @@ platform/          engine: config, app, render, mongo, conn, netgate, redact, ra
 shared/            base partials + vendored htmx/alpine/css (embedded)
 site/              apex: landing, tools index, blog (site/posts/*.md)
 tools/<tool>/      one subdomain each: domain code · handler.go · embed.go · templates/ · tests/ · docs/
-  iptools · botcheck · dnstools · linktools (+ extension/) · ciphertools (+ wasm/) · mailtools (+ wasm/) · mcptools
+  iptools · botcheck · dnstools · linktools (+ extension/) · ciphertools (+ wasm/) · mailtools (+ wasm/) · mcptools · speedtest
 docs/              ARCHITECTURE.md, DEPLOYMENT.md
 ```
 
@@ -156,6 +156,8 @@ Cross-cutting engine files:
   shares; each package's `Limits` is built once and shared by REST and MCP.
   `ClientLimit` adds one budget per client across every subdomain; probe paths
   spend only a small one of their own. Nothing is ever blocked outright.
+  Bulk paths (`/__…`, `IsBulkPath`: the speed test's byte transfers) skip
+  `ClientLimit` and gzip and are logged only on failure; their tool limits them.
 - `platform/credits.go` — data-source credits for the footer and MCP results.
 
 ## 8. Adding a new tool

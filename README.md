@@ -22,7 +22,7 @@ A high-performance, privacy-first web utility and diagnostic suite. **37 special
 
 ---
 
-## Tools Suite (37 Tools across 7 Subdomains)
+## Tools Suite (38 Tools across 8 Subdomains)
 
 ### [Bot Check](https://botcheck.corpberry.com) (`botcheck.corpberry.com`)
 A transparent browser automation and bot-detection self-test:
@@ -92,6 +92,13 @@ Model Context Protocol endpoint exposing the entire toolset to AI workflows:
   ```bash
   claude mcp add --scope user --transport http corpberry https://mcp.corpberry.com/mcp
   ```
+
+### [Speed Test](https://speed.corpberry.com) (`speed.corpberry.com`)
+Connection quality from the browser, on Cloudflare's open-source speed test engine:
+- **Download & Upload**: 90th-percentile throughput of 100 kB to 50 MB transfers.
+- **Latency & Bufferbloat**: Idle and loaded latency, jitter, and an A–F bufferbloat grade.
+- **Verdicts**: Plain ratings for streaming, gaming and video calls.
+- **curl-able**: `/__down?bytes=N` and `/__up` work from a terminal.
 
 ---
 
@@ -212,7 +219,8 @@ site-of-tools/
 │   ├── iptools/                # IP geolocation, threat intel, subnet CIDR calculator
 │   ├── linktools/              # Tracker cleaner, redirect tracer, cache validator
 │   ├── mailtools/              # All-in-one health, DNSBL, disposable/freemail classifier, DMARC RUA parser, BIMI & VMC validator, ARC trace, client WASM
-│   └── mcptools/               # Model Context Protocol adapter & AI tool definitions
+│   ├── mcptools/               # Model Context Protocol adapter & AI tool definitions
+│   └── speedtest/              # Speed test endpoints & page (vendored Cloudflare engine)
 ├── .github/workflows/          # CI/CD and automated cross-platform release pipeline
 └── docs/                       # Architecture and deployment documentation
 ```
