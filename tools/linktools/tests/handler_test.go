@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -21,7 +22,7 @@ import (
 // Each test builds its own app: Register's rate limiter is per instance, and a shared one shares budgets.
 
 // A nil tracer or shortener is production's "not configured" value, which the 503 tests rely on.
-func newLinkApp(t *testing.T, tracer *linktools.Tracer, short *linktools.Shortener) *echo.Echo {
+func newLinkApp(t *testing.T, tracer *linktools.Tracer, short *linktools.Shortener, lim *linktools.Limits) *echo.Echo {
 	t.Helper()
 	// Embedded FS for both sources, so the tests do not depend on the working directory.
 	r := platform.NewRenderer(false, nil,
@@ -29,7 +30,7 @@ func newLinkApp(t *testing.T, tracer *linktools.Tracer, short *linktools.Shorten
 		platform.TemplateSource{Embed: linktools.Templates, DevDir: "tools/linktools/templates"},
 	)
 	e := platform.NewApp(r, fstest.MapFS{}, false, nil) // nil RequestLog: persistence off
-	linktools.Register(e, linktools.NewService(), tracer, short, "https://link.example", nil)
+	linktools.Register(e, linktools.NewService(), tracer, short, "https://link.example", lim)
 	return e
 }
 
@@ -56,7 +57,7 @@ const inspectTarget = "/?u=" + "https%3A%2F%2Fexample.com%2F%3Fa%3D1%26a%3D2%26d
 // Golden rule #2 end to end: the browser, the htmx swap and the API all read the same route.
 func TestOneURLThreeRepresentations(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 
 	// A plain curl sends Accept: */* and gets the domain struct.
 	rec := request(t, e, http.MethodGet, inspectTarget, asJSON)
@@ -108,7 +109,7 @@ func TestOneURLThreeRepresentations(t *testing.T) {
 
 func TestHeadersPageRender(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 	rec := request(t, e, http.MethodGet, "/headers", asHTML)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /headers HTML status = %d, want 200: body: %s", rec.Code, rec.Body.String())
@@ -120,7 +121,7 @@ func TestHeadersPageRender(t *testing.T) {
 func TestHeadersRoutesSplitFetchFromPaste(t *testing.T) {
 	t.Parallel()
 	tracer := linktools.NewTracer(platform.NewEgressGuard([]string{"80", "443"}, []string{"link.example"}), 2*time.Second)
-	e := newLinkApp(t, tracer, nil)
+	e := newLinkApp(t, tracer, nil, nil)
 	for _, tc := range []struct {
 		target string
 		code   int
@@ -157,7 +158,7 @@ func TestHeadersRoutesSplitFetchFromPaste(t *testing.T) {
 // With no status line the page says so instead of showing 200, and each freshness card names its header.
 func TestHeadersPageNamesWhatItRead(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 	rec := linkCall(t, e, linkCase{method: http.MethodPost, target: "/headers", headers: asHTMX,
 		body: q("headers", "cache-control: public, max-age=60, s-maxage=600\ncontent-type: application/json"), ctype: formType})
 	body := rec.Body.String()
@@ -176,7 +177,7 @@ func TestHeadersPageNamesWhatItRead(t *testing.T) {
 // Nothing typed is a person's normal first step, but a program asking for nothing has a bug to see.
 func TestBareHitIsAFormForABrowserAndAnErrorForAnAPI(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 
 	rec := request(t, e, http.MethodGet, "/", asHTML)
 	if rec.Code != http.StatusOK {
@@ -206,7 +207,7 @@ func TestBareHitIsAFormForABrowserAndAnErrorForAnAPI(t *testing.T) {
 // a nil *Tracer inside an interface is not == nil, so the branch would be dead and production panic.
 func TestNilTracerIsUnavailableNotABadGateway(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 
 	for _, headers := range []map[string]string{asJSON, asHTML} {
 		rec := request(t, e, http.MethodGet, "/trace?u=http%3A%2F%2Fexample.com%2F", headers)
@@ -224,7 +225,7 @@ func TestNilTracerIsUnavailableNotABadGateway(t *testing.T) {
 // No storage (MONGODB_URI unset): the write path, the console and the redirect all report the same.
 func TestNilShortenerIsUnavailable(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 
 	for _, tc := range []struct{ method, target string }{
 		{http.MethodPost, "/short"},
@@ -254,7 +255,7 @@ func TestKeylessServerRefusesEveryKeyGatedRoute(t *testing.T) {
 		{"Accept": "*/*", "X-Api-Key": "anything"},
 	} {
 		// A fresh app per key: these routes share one per-IP limiter, burst 5.
-		e := newLinkApp(t, nil, short)
+		e := newLinkApp(t, nil, short, nil)
 		for _, tc := range []struct{ method, target string }{
 			{http.MethodPost, "/short"},
 			{http.MethodGet, "/short"},
@@ -268,7 +269,7 @@ func TestKeylessServerRefusesEveryKeyGatedRoute(t *testing.T) {
 		}
 	}
 
-	e := newLinkApp(t, nil, short)
+	e := newLinkApp(t, nil, short, nil)
 	page := request(t, e, http.MethodGet, "/short", asHTML)
 	if page.Code != http.StatusServiceUnavailable {
 		t.Errorf("GET /short as a browser with no key configured = %d, want 503", page.Code)
@@ -299,7 +300,7 @@ func TestKeylessServerStillRedirects(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
-	e := newLinkApp(t, nil, keylessShortener(t, store))
+	e := newLinkApp(t, nil, keylessShortener(t, store), nil)
 
 	rec := request(t, e, http.MethodGet, "/s/"+link.Code, asHTML)
 	if rec.Code != http.StatusFound {
@@ -345,7 +346,7 @@ func TestKeylessServerStillRedirects(t *testing.T) {
 // Same answer for a missing and a wrong key: telling them apart is a free hint to anyone probing.
 func TestShortCreateNeedsTheKeyAndSaysNothingElse(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, offlineShortener(t))
+	e := newLinkApp(t, nil, offlineShortener(t), nil)
 
 	missing := request(t, e, http.MethodPost, "/short", asJSON)
 	wrong := request(t, e, http.MethodPost, "/short", map[string]string{
@@ -373,7 +374,7 @@ func TestShortCreateNeedsTheKeyAndSaysNothingElse(t *testing.T) {
 // A public list hands over the corpus and makes hits a read-receipt oracle; only the list is gated.
 func TestShortConsoleShowsNoListWithoutTheKey(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, offlineShortener(t))
+	e := newLinkApp(t, nil, offlineShortener(t), nil)
 
 	rec := request(t, e, http.MethodGet, "/short", asJSON)
 	if rec.Code != http.StatusOK {
@@ -407,7 +408,7 @@ func TestShortConsoleShowsNoListWithoutTheKey(t *testing.T) {
 // and a bare struct fails partials/head. Don't "simplify" it back into platform.Respond.
 func TestJSONNeverCarriesViewModelKeys(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, offlineShortener(t))
+	e := newLinkApp(t, nil, offlineShortener(t), nil)
 
 	for _, target := range []string{
 		inspectTarget,
@@ -439,17 +440,5 @@ func truncate(s string) string {
 	if len(s) <= max {
 		return s
 	}
-	return s[:max] + "\n… (" + itoaLocal(len(s)-max) + " more bytes)"
-}
-
-func itoaLocal(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	var b []byte
-	for n > 0 {
-		b = append([]byte{byte('0' + n%10)}, b...)
-		n /= 10
-	}
-	return string(b)
+	return s[:max] + "\n… (" + strconv.Itoa(len(s)-max) + " more bytes)"
 }

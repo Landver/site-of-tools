@@ -6,25 +6,13 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"testing/fstest"
 	"time"
 
 	"github.com/labstack/echo/v5"
 
 	"github.com/Landver/site-of-tools/platform"
-	"github.com/Landver/site-of-tools/shared"
 	"github.com/Landver/site-of-tools/tools/linktools"
 )
-
-func limitsLinkApp(tracer *linktools.Tracer, lim *linktools.Limits) *echo.Echo {
-	r := platform.NewRenderer(false, nil,
-		platform.TemplateSource{Embed: shared.Templates, DevDir: "shared/templates"},
-		platform.TemplateSource{Embed: linktools.Templates, DevDir: "tools/linktools/templates"},
-	)
-	e := platform.NewApp(r, fstest.MapFS{}, false, nil)
-	linktools.Register(e, linktools.NewService(), tracer, nil, "https://link.example", lim)
-	return e
-}
 
 func fromClient(e *echo.Echo, target, client string, headers map[string]string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(http.MethodGet, target, nil)
@@ -42,7 +30,7 @@ const traceExample = "/trace?u=http%3A%2F%2Fexample.com%2F"
 // The owner's key-gated /short routes and /trace keep separate 1/s budgets.
 func TestTraceAndShortBudgetsAreSeparate(t *testing.T) {
 	t.Parallel()
-	e := limitsLinkApp(nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 	const client = "203.0.113.40"
 	for range 5 {
 		fromClient(e, "/short", client, asJSON)
@@ -66,7 +54,7 @@ func TestResolveBudgetsAreSharedWithAllowKey(t *testing.T) {
 	lim := linktools.NewLimits()
 	lim.Resolve = platform.NewLimiter(0.001, 1)
 	lim.ResolveGlobal = platform.NewGlobalLimiter(0.001, 3)
-	e := limitsLinkApp(nil, lim)
+	e := newLinkApp(t, nil, nil, lim)
 
 	if !platform.AllowKey(lim.Resolve, "2001:db8:9:9::1") || !platform.AllowKey(lim.ResolveGlobal, "2001:db8:9:9::1") {
 		t.Fatal("first resolve refused")
@@ -91,7 +79,7 @@ func TestFullTraceCapAnswersBusy(t *testing.T) {
 		t.Fatal("a fresh trace cap is not 4")
 	}
 	tracer := linktools.NewTracer(platform.NewEgressGuard([]string{"80", "443"}, nil), time.Second)
-	e := limitsLinkApp(tracer, lim)
+	e := newLinkApp(t, tracer, nil, lim)
 
 	for _, headers := range []map[string]string{asJSON, asHTML} {
 		done := make(chan *httptest.ResponseRecorder, 1)

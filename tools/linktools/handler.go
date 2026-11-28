@@ -58,9 +58,6 @@ type handler struct {
 
 // Register wires the routes; every read is a GET with query params, so each result is a shareable URL.
 func Register(e *echo.Echo, svc *Service, trace *Tracer, short *Shortener, base string, lim *Limits) {
-	if svc == nil {
-		panic("linktools.Register: svc is nil")
-	}
 	if lim == nil {
 		lim = NewLimits()
 	}
@@ -107,15 +104,11 @@ func Register(e *echo.Echo, svc *Service, trace *Tracer, short *Shortener, base 
 }
 
 // vm builds the view-model keys every page needs.
-func (h *handler) vm(active, heading, desc, query string) map[string]any {
-	canonical := h.base
-	if active != "" && active != "index" && active != "/" {
-		canonical = h.base + "/" + strings.TrimPrefix(active, "/")
-	}
+func (h *handler) vm(c *echo.Context, active, heading, desc, query string) map[string]any {
 	return map[string]any{
 		"Active": active, "Title": heading + " — Link Tools", "Desc": desc,
 		"Heading": heading, "Query": query, "Base": h.base,
-		"Canonical": canonical, "Subdomain": "link",
+		"Canonical": h.base + c.Request().URL.Path, "Subdomain": "link",
 	}
 }
 
@@ -126,19 +119,14 @@ func listChanged(c *echo.Context) {
 }
 
 // needURL answers the bare hit (the empty form, or a 400 for JSON) and reports whether it answered.
-func (h *handler) needURL(c *echo.Context, raw string, vm map[string]any, page, frag, example string) (bool, error) {
-	if raw != "" {
+func (h *handler) needURL(c *echo.Context, empty bool, vm map[string]any, page, frag, msg string) (bool, error) {
+	if !empty {
 		return false, nil
 	}
 	if platform.WantsJSON(c) {
-		return true, apiError(c, http.StatusBadRequest, "no URL; pass ?u=, e.g. "+example)
+		return true, h.fail(c, vm, http.StatusBadRequest, msg, page)
 	}
 	return true, platform.Reply(c, http.StatusOK, nil, vm, page, frag)
-}
-
-func apiError(c *echo.Context, code int, msg string) error {
-	platform.SetNegotiationHeaders(c, code)
-	return c.JSON(code, map[string]string{"error": msg})
 }
 
 type suggestion struct {
@@ -154,20 +142,16 @@ func (h *handler) toolError(c *echo.Context, vm map[string]any, err error, page 
 	}
 	var m *MisplacedError
 	if errors.As(err, &m) {
-		vm["Suggest"] = suggestionFor(m, page)
+		s := suggestion{Label: "Take it apart on the curl page", Action: "/curl", Field: "curl", Value: m.Input}
+		if page == "link/curl" {
+			s.Label = "Take it apart instead"
+		}
+		if m.Tool == ToolExtract {
+			s = suggestion{Label: "Pull the links out on the Extract page", Action: "/extract", Field: "text", Value: m.Input}
+		}
+		vm["Suggest"] = s
 	}
 	return h.fail(c, vm, code, err.Error(), page)
-}
-
-func suggestionFor(m *MisplacedError, page string) suggestion {
-	if m.Tool == ToolExtract {
-		return suggestion{Label: "Pull the links out on the Extract page", Action: "/extract", Field: "text", Value: m.Input}
-	}
-	label := "Take it apart on the curl page"
-	if page == "link/curl" {
-		label = "Take it apart instead"
-	}
-	return suggestion{Label: label, Action: "/curl", Field: "curl", Value: m.Input}
 }
 
 func parseCleanOptions(c *echo.Context) CleanOptions {
@@ -181,11 +165,11 @@ func parseCleanOptions(c *echo.Context) CleanOptions {
 func (h *handler) inspect(c *echo.Context) error {
 	raw := strings.TrimSpace(c.QueryParam("u"))
 	opt := parseCleanOptions(c)
-	vm := h.vm("inspect", "URL Inspector & Sanitizer", inspectDesc, raw)
+	vm := h.vm(c, "inspect", "URL Inspector & Sanitizer", inspectDesc, raw)
 	vm["Sort"], vm["Affiliate"], vm["Unwrap"] = opt.Sort, opt.StripAffiliate, opt.Unwrap
 
-	if done, err := h.needURL(c, raw, vm, "link/index", "link/inspect",
-		"?u=https%3A%2F%2Fexample.com%2F%3Fa%3D1"); done {
+	if done, err := h.needURL(c, raw == "", vm, "link/index", "link/inspect",
+		"no URL; pass ?u=, e.g. ?u=https%3A%2F%2Fexample.com%2F%3Fa%3D1"); done {
 		return err
 	}
 	res, err := h.svc.Parse(raw)
@@ -205,11 +189,11 @@ func (h *handler) inspect(c *echo.Context) error {
 func (h *handler) clean(c *echo.Context) error {
 	raw := strings.TrimSpace(c.QueryParam("u"))
 	opt := parseCleanOptions(c)
-	vm := h.vm("clean", "Clean a URL", cleanDesc, raw)
+	vm := h.vm(c, "clean", "Clean a URL", cleanDesc, raw)
 	vm["Sort"], vm["Affiliate"], vm["Unwrap"] = opt.Sort, opt.StripAffiliate, opt.Unwrap
 
-	if done, err := h.needURL(c, raw, vm, "link/clean", "link/cleaned",
-		"?u=https%3A%2F%2Fexample.com%2F%3Futm_source%3Dx"); done {
+	if done, err := h.needURL(c, raw == "", vm, "link/clean", "link/cleaned",
+		"no URL; pass ?u=, e.g. ?u=https%3A%2F%2Fexample.com%2F%3Futm_source%3Dx"); done {
 		return err
 	}
 	res, err := h.svc.Clean(raw, opt)
@@ -247,7 +231,7 @@ func groupRemovals(rs []Removal) []removalGroup {
 // rules is content-negotiated, not a ".json" route: every feature speaks HTML and JSON from one URL.
 func (h *handler) rules(c *echo.Context) error {
 	cat := Rules()
-	vm := h.vm("clean", "Tracking rules", rulesDesc, "")
+	vm := h.vm(c, "clean", "Tracking rules", rulesDesc, "")
 	vm["Catalog"] = cat
 	// Cheap validator for the extension's daily refresh; JSON only, as the version ignores the page template.
 	if platform.WantsJSON(c) {
@@ -266,14 +250,12 @@ func (h *handler) rules(c *echo.Context) error {
 func (h *handler) diff(c *echo.Context) error {
 	a := strings.TrimSpace(c.QueryParam("a"))
 	b := strings.TrimSpace(c.QueryParam("b"))
-	vm := h.vm("diff", "Compare two URLs", diffDesc, "")
+	vm := h.vm(c, "diff", "Compare two URLs", diffDesc, "")
 	vm["A"], vm["B"] = a, b
 
-	if a == "" || b == "" {
-		if platform.WantsJSON(c) {
-			return apiError(c, http.StatusBadRequest, "pass both ?a= and ?b=")
-		}
-		return platform.Reply(c, http.StatusOK, nil, vm, "link/diff", "link/diffed")
+	if done, err := h.needURL(c, a == "" || b == "", vm, "link/diff", "link/diffed",
+		"pass both ?a= and ?b="); done {
+		return err
 	}
 	res, err := h.svc.Diff(a, b)
 	if err != nil {
@@ -286,15 +268,15 @@ func (h *handler) diff(c *echo.Context) error {
 func (h *handler) traceRoute(c *echo.Context) error {
 	raw := strings.TrimSpace(c.QueryParam("u"))
 	persona := strings.TrimSpace(c.QueryParam("ua"))
-	vm := h.vm("trace", "Trace a redirect chain", traceDesc, raw)
+	vm := h.vm(c, "trace", "Trace a redirect chain", traceDesc, raw)
 	vm["Personas"], vm["Persona"] = Personas(), persona
 	vm["Disabled"] = h.trace == nil
 
 	if h.trace == nil {
 		return h.fail(c, vm, http.StatusServiceUnavailable, "Tracing is not enabled on this server.", "link/trace")
 	}
-	if done, err := h.needURL(c, raw, vm, "link/trace", "link/chain",
-		"?u=http%3A%2F%2Fexample.com%2F"); done {
+	if done, err := h.needURL(c, raw == "", vm, "link/trace", "link/chain",
+		"no URL; pass ?u=, e.g. ?u=http%3A%2F%2Fexample.com%2F"); done {
 		return err
 	}
 	if !h.lim.FetchCap.TryAcquire(c.RealIP(), 1) {
@@ -311,7 +293,7 @@ func (h *handler) traceRoute(c *echo.Context) error {
 
 // headersVM serves both tabs of the headers page: GET fetches ?u=, POST parses pasted headers.
 func (h *handler) headersVM(c *echo.Context, query, pasted string) map[string]any {
-	vm := h.vm("headers", "HTTP Caching & Security Headers Analyzer", headersDesc, query)
+	vm := h.vm(c, "headers", "HTTP Caching & Security Headers Analyzer", headersDesc, query)
 	vm["Personas"], vm["Persona"] = Personas(), strings.TrimSpace(c.QueryParam("ua"))
 	vm["Disabled"], vm["PastedHeaders"] = h.trace == nil, pasted
 	return vm
@@ -321,8 +303,8 @@ func (h *handler) headers(c *echo.Context) error {
 	raw := strings.TrimSpace(c.QueryParam("u"))
 	vm := h.headersVM(c, raw, "")
 	// The empty form renders even with probing off: the paste tab still works.
-	if done, err := h.needURL(c, raw, vm, "link/headers", "link/headers-result",
-		"?u=https%3A%2F%2Fexample.com%2F"); done {
+	if done, err := h.needURL(c, raw == "", vm, "link/headers", "link/headers-result",
+		"no URL; pass ?u=, e.g. ?u=https%3A%2F%2Fexample.com%2F"); done {
 		return err
 	}
 	if h.trace == nil {
@@ -343,11 +325,9 @@ func (h *handler) headers(c *echo.Context) error {
 func (h *handler) pastedHeaders(c *echo.Context) error {
 	pasted := strings.TrimSpace(c.FormValue("headers"))
 	vm := h.headersVM(c, "", pasted)
-	if pasted == "" {
-		if platform.WantsJSON(c) {
-			return apiError(c, http.StatusBadRequest, "no headers; POST a headers field")
-		}
-		return platform.Reply(c, http.StatusOK, nil, vm, "link/headers", "link/headers-result")
+	if done, err := h.needURL(c, pasted == "", vm, "link/headers", "link/headers-result",
+		"no headers; POST a headers field"); done {
+		return err
 	}
 	res, err := ParseRawHeaders(pasted)
 	if err != nil {
@@ -369,7 +349,7 @@ func (h *handler) shortOff(c *echo.Context, vm map[string]any) error {
 
 // shortConsole lists recent links only to a key holder: a public list is a read-receipt oracle.
 func (h *handler) shortConsole(c *echo.Context) error {
-	vm := h.vm("short", "Short links", shortDesc, "")
+	vm := h.vm(c, "short", "Short links", shortDesc, "")
 	if !h.short.HasKey() {
 		return h.shortOff(c, vm)
 	}
@@ -390,7 +370,7 @@ func (h *handler) shortConsole(c *echo.Context) error {
 }
 
 func (h *handler) shortCreate(c *echo.Context) error {
-	vm := h.vm("short", "Short links", shortDesc, "")
+	vm := h.vm(c, "short", "Short links", shortDesc, "")
 	if !h.short.HasKey() {
 		return h.shortOff(c, vm)
 	}
@@ -434,7 +414,6 @@ type consoleRow struct {
 	Note      string
 	Hits      int64
 	CreatedAt time.Time
-	ExpiresAt *time.Time
 	RevokedAt *time.Time
 	// Expires carries the time only within two days of the expiry.
 	Expired bool
@@ -447,7 +426,7 @@ func consoleRows(links []Link) []consoleRow {
 	for _, l := range links {
 		row := consoleRow{
 			Code: l.Code, Short: l.Short, Target: l.Target, Note: l.Note, Hits: l.Hits,
-			CreatedAt: l.CreatedAt, ExpiresAt: l.ExpiresAt, RevokedAt: l.RevokedAt, Expires: "Never",
+			CreatedAt: l.CreatedAt, RevokedAt: l.RevokedAt, Expires: "Never",
 		}
 		if e := l.ExpiresAt; e != nil {
 			row.Expired = !e.After(now)
@@ -463,7 +442,7 @@ func consoleRows(links []Link) []consoleRow {
 
 // shortRevoke soft-deletes: a freed slug re-registered to a new target would move every copy of the link.
 func (h *handler) shortRevoke(c *echo.Context) error {
-	vm := h.vm("short", "Short links", shortDesc, "")
+	vm := h.vm(c, "short", "Short links", shortDesc, "")
 	if !h.short.HasKey() {
 		return h.shortOff(c, vm)
 	}
@@ -501,7 +480,7 @@ func (h *handler) redirect(c *echo.Context) error {
 	if err != nil {
 		// One status for expired, revoked and never-existed: telling them apart is an existence oracle.
 		if !platform.WantsJSON(c) {
-			return c.Render(http.StatusNotFound, "link/gone", h.vm("", "Short link not found", shortDesc, ""))
+			return c.Render(http.StatusNotFound, "link/gone", h.vm(c, "", "Short link not found", shortDesc, ""))
 		}
 		return c.String(http.StatusNotFound, "no such link")
 	}
@@ -521,7 +500,7 @@ func (h *handler) curl(c *echo.Context) error {
 	if cmd == "" && c.Request().Method == http.MethodPost {
 		cmd = strings.TrimSpace(c.FormValue("curl"))
 	}
-	vm := h.vm("curl", "Take apart or build a curl command", curlDesc, raw)
+	vm := h.vm(c, "curl", "Take apart or build a curl command", curlDesc, raw)
 	vm["Cmd"] = cmd
 	// Set before the empty-input branch: the bare page renders the "Ask as" select too.
 	vm["Personas"], vm["Persona"] = Personas(), c.QueryParam("ua")
@@ -536,8 +515,8 @@ func (h *handler) curl(c *echo.Context) error {
 		return platform.Reply(c, http.StatusOK, res, vm, "link/curl", "link/curled")
 	}
 
-	if done, err := h.needURL(c, raw, vm, "link/curl", "link/curled",
-		"?u=https%3A%2F%2Fexample.com%2F"); done {
+	if done, err := h.needURL(c, raw == "", vm, "link/curl", "link/curled",
+		"no URL; pass ?u=, e.g. ?u=https%3A%2F%2Fexample.com%2F"); done {
 		return err
 	}
 	opt := CurlOptions{
@@ -569,15 +548,13 @@ func (h *handler) extract(c *echo.Context) error {
 		text = c.FormValue("text")
 	}
 	text = strings.TrimSpace(text)
-	vm := h.vm("extract", "Extract links", extractDesc, "")
+	vm := h.vm(c, "extract", "Extract links", extractDesc, "")
 	vm["Text"] = text
 	postReset(c, "/extract")
 
-	if text == "" {
-		if platform.WantsJSON(c) {
-			return apiError(c, http.StatusBadRequest, "no text; pass ?text= or POST a text field")
-		}
-		return platform.Reply(c, http.StatusOK, nil, vm, "link/extract", "link/extracted")
+	if done, err := h.needURL(c, text == "", vm, "link/extract", "link/extracted",
+		"no text; pass ?text= or POST a text field"); done {
+		return err
 	}
 	res, err := h.svc.Extract(text)
 	if err != nil {
@@ -606,7 +583,7 @@ const utmCommon = 3
 
 func (h *handler) utm(c *echo.Context) error {
 	raw := strings.TrimSpace(c.QueryParam("u"))
-	vm := h.vm("utm", "Build a campaign URL", utmDesc, raw)
+	vm := h.vm(c, "utm", "Build a campaign URL", utmDesc, raw)
 
 	fields := make([]utmField, len(UTMKeys))
 	typed := map[string]string{}
@@ -620,8 +597,8 @@ func (h *handler) utm(c *echo.Context) error {
 	}
 	vm["Common"], vm["Rare"], vm["RareOpen"], vm["AnyTag"] = fields[:utmCommon], fields[utmCommon:], rare, anyTag
 
-	if done, err := h.needURL(c, raw, vm, "link/utm", "link/utmbuilt",
-		"?u=https%3A%2F%2Fexample.com%2F&utm_source=newsletter"); done {
+	if done, err := h.needURL(c, raw == "", vm, "link/utm", "link/utmbuilt",
+		"no URL; pass ?u=, e.g. ?u=https%3A%2F%2Fexample.com%2F&utm_source=newsletter"); done {
 		return err
 	}
 	res, err := h.svc.BuildUTM(raw, typed)
@@ -636,13 +613,10 @@ const encodeDesc = "Percent-encode and decode with the right rules for where the
 
 func (h *handler) encode(c *echo.Context) error {
 	v := c.QueryParam("v")
-	vm := h.vm("encode", "Encode and decode", encodeDesc, "")
+	vm := h.vm(c, "encode", "Encode and decode", encodeDesc, "")
 	vm["Value"] = v
-	if v == "" {
-		if platform.WantsJSON(c) {
-			return apiError(c, http.StatusBadRequest, "no value; pass ?v=")
-		}
-		return platform.Reply(c, http.StatusOK, nil, vm, "link/encode", "link/encoded")
+	if done, err := h.needURL(c, v == "", vm, "link/encode", "link/encoded", "no value; pass ?v="); done {
+		return err
 	}
 	res := EncodeAll(v)
 	vm["Result"] = res
@@ -652,12 +626,12 @@ func (h *handler) encode(c *echo.Context) error {
 // Static documents: no result to negotiate and no fragment to swap.
 func (h *handler) encoding(c *echo.Context) error {
 	return c.Render(http.StatusOK, "link/encoding",
-		h.vm("encoding", "Percent-encoding reference", encodingDesc, ""))
+		h.vm(c, "encoding", "Percent-encoding reference", encodingDesc, ""))
 }
 
 func (h *handler) privacy(c *echo.Context) error {
 	return c.Render(http.StatusOK, "link/privacy",
-		h.vm("", "Extension privacy", privacyDesc, ""))
+		h.vm(c, "", "Extension privacy", privacyDesc, ""))
 }
 
 // SitemapPages lists the indexable tool pages for platform.RegisterSEO; redirects and the console stay out.

@@ -106,7 +106,6 @@ func (s *Service) AuditEmailAuth(ctx context.Context, domain string) *EmailAuthS
 	wg.Go(func() { summary.DKIM = checkDKIM(ctx, domain) })
 	wg.Go(func() { summary.MTASTS = s.checkMTASTS(ctx, domain) })
 	wg.Go(func() {
-		// Probe primary MX for DANE TLSA
 		if mxs, err := lookupMX(ctx, domain); err == nil && len(mxs) > 0 {
 			summary.DANE = CheckDANE(ctx, mxs[0].Host)
 		}
@@ -211,16 +210,12 @@ func checkSPF(ctx context.Context, domain string) *SPFAnalysis {
 
 	terms := parseSPF(res.Record)
 	res.Lookups = cost(terms)
-	redirect := false
 	for _, t := range terms {
-		switch t.name {
-		case "all":
+		if t.name == "all" {
 			res.All = string(t.qualifier) + "all"
-		case "redirect":
-			redirect = true
 		}
 	}
-	res.Status, res.StatusMsg = res.verdict(redirect)
+	res.Status, res.StatusMsg = res.verdict(slices.ContainsFunc(terms, func(t spfTerm) bool { return t.name == "redirect" }))
 	return res
 }
 
@@ -367,8 +362,7 @@ func dkimKey(ctx context.Context, name string) string {
 func (s *Service) checkMTASTS(ctx context.Context, domain string) *MTASTSAnalysis {
 	res := &MTASTSAnalysis{}
 	if recs := lookupTXTWithPrefix(ctx, "_mta-sts."+domain, "v=STSv1"); len(recs) > 0 {
-		res.RecordFound = true
-		res.Record = recs[0]
+		res.RecordFound, res.Record = true, recs[0]
 	}
 	if recs := lookupTXTWithPrefix(ctx, "_smtp._tls."+domain, "v=TLSRPTv1"); len(recs) > 0 {
 		res.TLSRPT = recs[0]
@@ -404,16 +398,13 @@ func (s *Service) checkMTASTS(ctx context.Context, domain string) *MTASTSAnalysi
 // ParseMTASTSPolicy parses RFC 8461 key-value pairs into the analysis result.
 func ParseMTASTSPolicy(body string, res *MTASTSAnalysis) {
 	for _, line := range strings.Split(body, "\n") {
-		line = strings.TrimSpace(line)
 		if k, v, ok := strings.Cut(line, ":"); ok {
 			val := strings.TrimSpace(v)
 			switch strings.ToLower(strings.TrimSpace(k)) {
 			case "mode":
 				res.Mode = strings.ToLower(val)
 			case "max_age":
-				var age int
-				fmt.Sscanf(val, "%d", &age)
-				res.MaxAge = age
+				fmt.Sscanf(val, "%d", &res.MaxAge)
 			case "mx":
 				res.MXPatterns = append(res.MXPatterns, val)
 			}

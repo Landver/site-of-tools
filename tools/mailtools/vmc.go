@@ -34,11 +34,7 @@ type BIMIAudit struct {
 }
 
 // Approved MVAs based on BIMI Group Directory
-var approvedMVAPatterns = []string{
-	"digicert",
-	"globalsign",
-	"ssl.com",
-}
+var approvedMVAPatterns = []string{"digicert", "globalsign", "ssl.com"}
 
 // RFC 3709 id-pe-logotype OID: 1.3.6.1.5.5.7.1.12
 var oidLogotype = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 1, 12}
@@ -87,12 +83,7 @@ func (s *Service) validateVMC(ctx context.Context, audit *BIMIAudit, vmcURL *url
 	}
 
 	var certs []*x509.Certificate
-	data := body
-	for {
-		block, rest := pem.Decode(data)
-		if block == nil {
-			break
-		}
+	for block, rest := pem.Decode(body); block != nil; block, rest = pem.Decode(rest) {
 		if block.Type == "CERTIFICATE" {
 			cert, err := x509.ParseCertificate(block.Bytes)
 			if err != nil {
@@ -101,7 +92,6 @@ func (s *Service) validateVMC(ctx context.Context, audit *BIMIAudit, vmcURL *url
 				certs = append(certs, cert)
 			}
 		}
-		data = rest
 	}
 
 	if len(certs) == 0 {

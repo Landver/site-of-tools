@@ -14,9 +14,9 @@ tools/dnstools 139264
 tools/dnstools/docs 12288
 tools/iptools 57344
 tools/iptools/docs 7168
-tools/linktools 270336
+tools/linktools 264192
 tools/linktools/docs 12288
-tools/mailtools 106496
+tools/mailtools 104448
 tools/mailtools/docs 5120
 tools/mailtools/wasm 5120
 tools/mcptools 91136

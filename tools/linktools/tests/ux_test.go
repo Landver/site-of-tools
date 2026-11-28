@@ -69,7 +69,7 @@ func sampleRequests(body string) []sampleRequest {
 // TestHeadingIsThePageNameAlone: the suite name belongs on the <title>, not the <h1>.
 func TestHeadingIsThePageNameAlone(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 
 	body := request(t, e, http.MethodGet, "/clean", asHTML).Body.String()
 	if !strings.Contains(body, "<title>Clean a URL — Link Tools</title>") {
@@ -87,7 +87,7 @@ func TestHeadingIsThePageNameAlone(t *testing.T) {
 // Every sample chip lands on a result, not an error.
 func TestEverySampleLoadsAResult(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 
 	for _, page := range samplePages {
 		body := request(t, e, http.MethodGet, page, asHTML).Body.String()
@@ -112,7 +112,7 @@ func TestEverySampleLoadsAResult(t *testing.T) {
 // An emptied live box swaps in an empty result, not an error.
 func TestClearingTheInputClearsTheResult(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 
 	for _, target := range []string{"/?u=", "/clean?u=", "/encode?v=", "/utm?u=", "/diff?a=&b="} {
 		rec := request(t, e, http.MethodGet, target, asHTMX)
@@ -125,8 +125,8 @@ func TestClearingTheInputClearsTheResult(t *testing.T) {
 // One rule's reason prints once, every parameter is still named, and the JSON keeps one entry each.
 func TestCleanNamesEachReasonOnce(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
-	target := "/clean?u=" + urlEscape("https://example.com/p?utm_source=a&utm_medium=b&utm_campaign=c&id=1")
+	e := newLinkApp(t, nil, nil, nil)
+	target := "/clean?u=" + url.QueryEscape("https://example.com/p?utm_source=a&utm_medium=b&utm_campaign=c&id=1")
 
 	body := request(t, e, http.MethodGet, target, asHTML).Body.String()
 	for _, key := range []string{"utm_source", "utm_medium", "utm_campaign"} {
@@ -147,10 +147,10 @@ func TestCleanNamesEachReasonOnce(t *testing.T) {
 // TestUTMFoldOpensForAValue: the fold never hides a value the URL carries.
 func TestUTMFoldOpensForAValue(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 	open := regexp.MustCompile(`<details class="mt-3 text-sm" open>`)
 
-	base := "/utm?u=" + urlEscape("https://example.com/") + "&utm_source=n"
+	base := "/utm?u=" + url.QueryEscape("https://example.com/") + "&utm_source=n"
 	if body := request(t, e, http.MethodGet, base, asHTML).Body.String(); open.MatchString(body) {
 		t.Error("the utm_term/utm_content fold is open with neither set")
 	}
@@ -162,7 +162,7 @@ func TestUTMFoldOpensForAValue(t *testing.T) {
 // Live forms replace the URL rather than push one per pause; Trace, which waits for its button, pushes.
 func TestLiveFormsKeepTheHistoryClean(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 
 	for _, page := range []string{"/", "/clean", "/diff", "/utm", "/encode"} {
 		body := request(t, e, http.MethodGet, page, asHTML).Body.String()
@@ -182,7 +182,7 @@ func TestLiveFormsKeepTheHistoryClean(t *testing.T) {
 // silently; link/live fills the page's result-status announcer.
 func TestEveryFormPageShowsItsErrors(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 	live := slices.Concat(samplePages, []string{"/trace"})
 	for _, page := range append(live, "/short") {
 		body := request(t, e, http.MethodGet, page, asHTML).Body.String()
@@ -199,7 +199,7 @@ func TestEveryFormPageShowsItsErrors(t *testing.T) {
 func TestCreateAndRevokeReloadTheList(t *testing.T) {
 	ctx := context.Background()
 	short, _ := liveShortener(t, ctx)
-	e := newLinkApp(t, nil, short)
+	e := newLinkApp(t, nil, short, nil)
 
 	post := func(headers map[string]string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodPost, "/short", strings.NewReader(`{"url":"https://example.com/reload"}`))
@@ -244,7 +244,7 @@ func TestCreateAndRevokeReloadTheList(t *testing.T) {
 // A curl command or text with links gets a POST button: a link would put a command's cookies in a URL.
 func TestWrongPasteIsSentToTheRightPage(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 
 	for _, tc := range []struct{ page, input, action, field string }{
 		{"/?u=", "curl 'https://api.example.com/x' -H 'cookie: s=1'", "/curl", "curl"},
@@ -254,7 +254,7 @@ func TestWrongPasteIsSentToTheRightPage(t *testing.T) {
 		{"/diff?b=https%3A%2F%2Fexample.com%2F&a=", "curl https://example.com/ -H 'cookie: s=1'", "/curl", "curl"},
 		{"/curl?u=", "curl https://example.com/ -b 's=1'", "/curl", "curl"},
 	} {
-		target := tc.page + urlEscape(tc.input)
+		target := tc.page + url.QueryEscape(tc.input)
 		rec := request(t, e, http.MethodGet, target, asHTMX)
 		if rec.Code != http.StatusBadRequest {
 			t.Errorf("%s = %d, want 400", target, rec.Code)
@@ -273,7 +273,7 @@ func TestWrongPasteIsSentToTheRightPage(t *testing.T) {
 // The wrong-tool check never refuses one URL, even with a ?href=, a raw space or a URL in its query.
 func TestOneURLIsNeverSentAway(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 
 	for _, raw := range []string{
 		"https://www.facebook.com/plugins/share_button.php?href=https%3A%2F%2Fexample.com%2F&layout=button",
@@ -287,7 +287,7 @@ func TestOneURLIsNeverSentAway(t *testing.T) {
 			t.Errorf("WrongTool(%q) = %q, want \"\"", raw, got)
 		}
 		for _, page := range []string{"/", "/clean", "/utm"} {
-			rec := request(t, e, http.MethodGet, page+"?u="+urlEscape(raw), asJSON)
+			rec := request(t, e, http.MethodGet, page+"?u="+url.QueryEscape(raw), asJSON)
 			if rec.Code != http.StatusOK {
 				t.Errorf("%s?u=%s = %d, want 200 (body %s)", page, raw, rec.Code, truncate(rec.Body.String()))
 			}
@@ -296,7 +296,7 @@ func TestOneURLIsNeverSentAway(t *testing.T) {
 
 	// The space is let through, and Inspect says what is wrong with it.
 	var in linktools.Inspection
-	rec := request(t, e, http.MethodGet, "/?u="+urlEscape("https://example.com/My Document.pdf"), asJSON)
+	rec := request(t, e, http.MethodGet, "/?u="+url.QueryEscape("https://example.com/My Document.pdf"), asJSON)
 	if err := json.Unmarshal(rec.Body.Bytes(), &in); err != nil {
 		t.Fatalf("not an Inspection: %v (body %s)", err, rec.Body)
 	}
@@ -308,7 +308,7 @@ func TestOneURLIsNeverSentAway(t *testing.T) {
 // TestCurlPasteNeverRidesInAURL: the paste form posts; GET ?curl= still works.
 func TestCurlPasteNeverRidesInAURL(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 
 	page := request(t, e, http.MethodGet, "/curl", asHTML).Body.String()
 	form := regexp.MustCompile(`(?s)<form[^>]*>\s*<textarea name="curl"`).FindString(page)
@@ -320,7 +320,7 @@ func TestCurlPasteNeverRidesInAURL(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodPost, "/curl",
-		strings.NewReader("curl="+urlEscape("curl 'https://api.example.com/v1/x?id=1' -H 'cookie: s=1'")))
+		strings.NewReader("curl="+url.QueryEscape("curl 'https://api.example.com/v1/x?id=1' -H 'cookie: s=1'")))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "text/html")
 	rec := httptest.NewRecorder()
@@ -360,7 +360,7 @@ func TestAlpineAttributesAreExpressions(t *testing.T) {
 // A default submit sends nothing for unwrap, so a shared Clean URL stays clean.
 func TestCleanFormSendsUnwrapOnlyWhenTurnedOff(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 
 	page := request(t, e, http.MethodGet, "/clean", asHTML).Body.String()
 	if strings.Contains(page, `type="hidden" name="unwrap"`) {
@@ -378,7 +378,7 @@ func TestCleanFormSendsUnwrapOnlyWhenTurnedOff(t *testing.T) {
 // Vary and no-store keep Back from showing a bare cached fragment; an htmx error is never a history entry.
 func TestFragmentsAreNeverCachedAsPages(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 
 	page := request(t, e, http.MethodGet, inspectTarget, asHTML)
 	vary := strings.Join(page.Header().Values("Vary"), ",")
@@ -413,7 +413,7 @@ func TestFragmentsAreNeverCachedAsPages(t *testing.T) {
 // TestEmptyTraceCostsNothing: a trace with no URL spends no trace budget.
 func TestEmptyTraceCostsNothing(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 	for i := 0; i < 12; i++ {
 		if rec := request(t, e, http.MethodGet, "/trace?ua=googlebot", asHTMX); rec.Code == http.StatusTooManyRequests {
 			t.Fatalf("request %d with no URL was rate-limited", i+1)
@@ -424,7 +424,7 @@ func TestEmptyTraceCostsNothing(t *testing.T) {
 // TestShortRefusesNonsenseTTLs: negative and sub-minute TTLs are refused.
 func TestShortRefusesNonsenseTTLs(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, offlineShortener(t))
+	e := newLinkApp(t, nil, offlineShortener(t), nil)
 	for _, ttl := range []string{"-5h", "1ms", "30s"} {
 		req := httptest.NewRequest(http.MethodPost, "/short",
 			strings.NewReader(`{"url":"https://example.com/x","ttl":"`+ttl+`"}`))
@@ -441,18 +441,18 @@ func TestShortRefusesNonsenseTTLs(t *testing.T) {
 // TestEachStateSaysWhatItIs pins the state each page leaves a reader in.
 func TestEachStateSaysWhatItIs(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 	body := func(target string, headers map[string]string) string {
 		t.Helper()
 		return request(t, e, http.MethodGet, target, headers).Body.String()
 	}
 
 	// UTM with nothing to tag is a prompt, not a green "Tagged URL" card.
-	if b := body("/utm?u="+urlEscape("https://example.com/pricing"), asHTMX); !strings.Contains(b, "No tags yet") || strings.Contains(b, "Tagged URL") {
+	if b := body("/utm?u="+url.QueryEscape("https://example.com/pricing"), asHTMX); !strings.Contains(b, "No tags yet") || strings.Contains(b, "Tagged URL") {
 		t.Errorf("untagged UTM:\n%s", truncate(b))
 	}
 	// A site-relative path is tagged as it stands, with a warning.
-	rel := request(t, e, http.MethodGet, "/utm?u="+urlEscape("/landing?x=1")+"&utm_source=n", asJSON)
+	rel := request(t, e, http.MethodGet, "/utm?u="+url.QueryEscape("/landing?x=1")+"&utm_source=n", asJSON)
 	var tagged struct{ URL string }
 	if err := json.Unmarshal(rel.Body.Bytes(), &tagged); err != nil || rel.Code != http.StatusOK ||
 		tagged.URL != "/landing?x=1&utm_source=n" || !strings.Contains(rel.Body.String(), "Not a whole link") {
@@ -460,23 +460,23 @@ func TestEachStateSaysWhatItIs(t *testing.T) {
 	}
 
 	// Clean never passes a javascript: URL with a green tick.
-	if b := body("/clean?u="+urlEscape("javascript:alert(1)"), asHTMX); strings.Contains(b, "Nothing to remove") || !strings.Contains(b, "Scheme is javascript, not http(s)") {
+	if b := body("/clean?u="+url.QueryEscape("javascript:alert(1)"), asHTMX); strings.Contains(b, "Nothing to remove") || !strings.Contains(b, "Scheme is javascript, not http(s)") {
 		t.Errorf("javascript: on Clean:\n%s", truncate(b))
 	}
 
 	// The Go string to the API, a sentence on the page; curl keeps its case.
-	if b := body("/curl?curl="+urlEscape("curl -H 'a: b'"), asJSON); !strings.Contains(b, `"error":"no URL in that command"`) {
+	if b := body("/curl?curl="+url.QueryEscape("curl -H 'a: b'"), asJSON); !strings.Contains(b, `"error":"no URL in that command"`) {
 		t.Errorf("JSON error = %s", b)
 	}
-	if b := body("/curl?curl="+urlEscape("curl -H 'a: b'"), asHTMX); !strings.Contains(b, "No URL in that command.") {
+	if b := body("/curl?curl="+url.QueryEscape("curl -H 'a: b'"), asHTMX); !strings.Contains(b, "No URL in that command.") {
 		t.Errorf("page error:\n%s", truncate(b))
 	}
-	if b := body("/curl?curl="+urlEscape("curl example"), asHTMX); strings.Contains(b, "Curl needs") {
+	if b := body("/curl?curl="+url.QueryEscape("curl example"), asHTMX); strings.Contains(b, "Curl needs") {
 		t.Errorf("curl capitalised at the start of a sentence:\n%s", truncate(b))
 	}
 
 	// A bare URL in the paste box says it is the other direction's input.
-	if b := body("/curl?curl="+urlEscape("https://example.com/x"), asJSON); !strings.Contains(b, "Only a URL") {
+	if b := body("/curl?curl="+url.QueryEscape("https://example.com/x"), asJSON); !strings.Contains(b, "Only a URL") {
 		t.Errorf("bare URL pasted as a command: %s", truncate(b))
 	}
 	// Each curl panel offers its own direction's samples: commands to take apart, URLs to build from.
@@ -488,7 +488,7 @@ func TestEachStateSaysWhatItIs(t *testing.T) {
 
 	// An htmx POST resets the address bar to the bare path.
 	for path, field := range map[string]string{"/curl": "curl", "/extract": "text"} {
-		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(field+"="+urlEscape("curl https://example.com/ see https://example.org/")))
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(field+"="+url.QueryEscape("curl https://example.com/ see https://example.org/")))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.Header.Set("Accept", "text/html")
 		req.Header.Set("HX-Request", "true")

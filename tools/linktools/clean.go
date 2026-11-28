@@ -98,7 +98,9 @@ func (s *Service) Clean(raw string, opt CleanOptions) (*CleanResult, error) {
 	web := isHTTP && u.Host != ""
 	host := u.Hostname()
 
-	prefix, query, frag, hasQuery, hasFrag := splitParts(work)
+	// Cut the fragment first: a '?' after '#' belongs to the fragment, not a query.
+	base, frag, hasFrag := strings.Cut(work, "#")
+	prefix, query, hasQuery := strings.Cut(base, "?")
 	pairs := splitRawPairs(query)
 
 	// Presigned URLs are all-or-nothing: the signature covers every other parameter, so touch nothing.
@@ -170,13 +172,10 @@ func (s *Service) Clean(raw string, opt CleanOptions) (*CleanResult, error) {
 // A partial wrapper (Mimecast) returns its name with ok=false: it holds a bare domain, not a URL.
 func (s *Service) Unwrap(raw string) (target string, wrapper string, ok bool) {
 	t, name, partial, got := unwrapAll(strings.TrimSpace(raw))
-	if !got {
-		return "", "", false
-	}
 	if partial {
 		return "", name, false
 	}
-	return t, name, true
+	return t, name, got
 }
 
 // TrackingRuleFor names the rule that would strip key, or "", from global rules only: a name alone
@@ -210,7 +209,6 @@ func splitRawPairs(query string) []rawPair {
 		rawKey, rawVal, _ := strings.Cut(part, "=")
 		var ignored string
 		p.key = decodeOrRaw(rawKey, &ignored, "key")
-		ignored = ""
 		p.value = decodeOrRaw(rawVal, &ignored, "value")
 		out = append(out, p)
 	}
@@ -218,21 +216,11 @@ func splitRawPairs(query string) []rawPair {
 }
 
 func joinRawPairs(ps []rawPair) string {
-	if len(ps) == 0 {
-		return ""
-	}
 	parts := make([]string, len(ps))
 	for i, p := range ps {
 		parts[i] = p.raw
 	}
 	return strings.Join(parts, "&")
-}
-
-// splitParts cuts the fragment first: a '?' after '#' belongs to the fragment, not a query.
-func splitParts(raw string) (prefix, query, frag string, hasQuery, hasFrag bool) {
-	base, frag, hasFrag := strings.Cut(raw, "#")
-	prefix, query, hasQuery = strings.Cut(base, "?")
-	return prefix, query, frag, hasQuery, hasFrag
 }
 
 // looksSigned reports whether a signature covers the other parameters, naming the scheme for the note.
@@ -349,7 +337,11 @@ func applyWrapper(raw string, u *url.URL, w Wrapper) (target, name string, parti
 
 	if w.Partial {
 		// Mimecast yields a bare domain; reject anything that does not look like one.
-		d := strings.ToLower(strings.TrimSpace(firstDecode(candidate)))
+		d, err := url.QueryUnescape(candidate)
+		if err != nil {
+			d = candidate
+		}
+		d = strings.ToLower(strings.TrimSpace(d))
 		if d == "" || strings.ContainsAny(d, "/ \t") || !strings.Contains(d, ".") {
 			return "", "", false, false
 		}
@@ -363,9 +355,6 @@ func applyWrapper(raw string, u *url.URL, w Wrapper) (target, name string, parti
 
 // rawParam returns the RAW value so percentLadder decodes it exactly once; a decoded one eats a rung.
 func rawParam(query string, names []string) string {
-	if query == "" {
-		return ""
-	}
 	pairs := splitRawPairs(query)
 	for _, want := range names {
 		for _, p := range pairs {
@@ -410,28 +399,13 @@ func percentLadder(v string, unescape func(string) (string, error)) string {
 	return ""
 }
 
-// firstDecode percent-decodes once, for values that are not URLs and so can't use the ladder's stop test.
-func firstDecode(v string) string {
-	if dec, err := url.QueryUnescape(v); err == nil {
-		return dec
-	}
-	return v
-}
-
 // absoluteHTTP gates every unwrapped value: a wrapper decoding to file:// or javascript: is an attack.
 func absoluteHTTP(s string) bool {
-	if s == "" || len(s) > maxInput {
+	if len(s) > maxInput {
 		return false
 	}
 	u, err := url.Parse(s)
-	if err != nil || u.Host == "" {
-		return false
-	}
-	switch strings.ToLower(u.Scheme) {
-	case "http", "https":
-		return true
-	}
-	return false
+	return err == nil && u.Host != "" && linkableSchemes[strings.ToLower(u.Scheme)]
 }
 
 // Proofpoint urldefense; the formats are self-contained, so decoding needs no API key despite Proofpoint's docs.
@@ -459,9 +433,6 @@ func matchProofpointPayload(re *regexp.Regexp, raw string) string {
 // decodeURLDefenseV1 also unescapes HTML entities: links pulled from mail source carry &amp;.
 func decodeURLDefenseV1(raw string) string {
 	payload := matchProofpointPayload(v1Re, raw)
-	if payload == "" {
-		return ""
-	}
 	dec, err := url.QueryUnescape(payload)
 	if err != nil {
 		dec = payload
@@ -472,9 +443,6 @@ func decodeURLDefenseV1(raw string) string {
 // decodeURLDefenseV2 maps '-'->'%' and '_'->'/' before percent-decoding, so a literal '-' ("-2D") survives.
 func decodeURLDefenseV2(raw string) string {
 	payload := matchProofpointPayload(v2Re, raw)
-	if payload == "" {
-		return ""
-	}
 	s := strings.ReplaceAll(strings.ReplaceAll(payload, "-", "%"), "_", "/")
 	dec, err := url.QueryUnescape(s)
 	if err != nil {
@@ -504,13 +472,9 @@ func decodeURLDefenseV3(raw string) string {
 	}
 
 	// RawURLEncoding, not appending "==": Go's padded decoders reject over-padding that Python tolerates.
-	repl := []byte{}
-	if enc := strings.TrimRight(m[2], "="); enc != "" {
-		dec, err := base64.RawURLEncoding.DecodeString(enc)
-		if err != nil {
-			return ""
-		}
-		repl = dec
+	repl, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(m[2], "="))
+	if err != nil {
+		return ""
 	}
 
 	var b strings.Builder

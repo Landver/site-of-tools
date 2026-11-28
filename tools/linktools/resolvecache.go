@@ -12,11 +12,10 @@ import (
 
 // /s/:code is the one public route touching the shared Mongo, hence a negative cache and batched hits.
 const (
-	resolveCacheTTL    = 60 * time.Second
-	resolveNegativeTTL = 60 * time.Second
-	resolveCacheMax    = 4096
-	hitFlushInterval   = 2 * time.Second
-	hitQueueSize       = 4096
+	resolveCacheTTL  = 60 * time.Second // hits and misses alike
+	resolveCacheMax  = 4096
+	hitFlushInterval = 2 * time.Second
+	hitQueueSize     = 4096
 )
 
 type cacheEntry struct {
@@ -54,15 +53,8 @@ func (c *resolveCache) get(code string) (*Link, bool) {
 	return e.link, true
 }
 
-// put stores a hit or a miss; a nil link is a negative entry, the half that defends the database.
-func (c *resolveCache) put(code string, l *Link) { c.putIfFresh(code, l, c.generation()) }
-
 // putIfFresh stores an entry only if nothing was invalidated since gen was taken (see resolveCache.gen).
 func (c *resolveCache) putIfFresh(code string, l *Link, gen uint64) {
-	ttl := resolveCacheTTL
-	if l == nil {
-		ttl = resolveNegativeTTL
-	}
 	now := time.Now()
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -80,7 +72,7 @@ func (c *resolveCache) putIfFresh(code string, l *Link, gen uint64) {
 			clear(c.entries)
 		}
 	}
-	c.entries[code] = cacheEntry{link: l, expires: now.Add(ttl)}
+	c.entries[code] = cacheEntry{link: l, expires: now.Add(resolveCacheTTL)}
 }
 
 // invalidate drops a code so a create or revoke shows at once; revocation must not wait on a cache.

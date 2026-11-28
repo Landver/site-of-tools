@@ -20,57 +20,43 @@ const (
 
 // Raw XML structures matching RFC 7489 Appendix C
 type dmarcFeedbackXML struct {
-	XMLName  xml.Name           `xml:"feedback"`
-	Metadata dmarcReportMetaXML `xml:"report_metadata"`
-	Policy   dmarcPolicyPubXML  `xml:"policy_published"`
-	Records  dmarcRecords       `xml:"record"`
-}
-
-type dmarcReportMetaXML struct {
-	OrgName   string            `xml:"org_name"`
-	Email     string            `xml:"email"`
-	ReportID  string            `xml:"report_id"`
-	DateRange dmarcDateRangeXML `xml:"date_range"`
-}
-
-type dmarcDateRangeXML struct {
-	Begin int64 `xml:"begin"`
-	End   int64 `xml:"end"`
-}
-
-type dmarcPolicyPubXML struct {
-	Domain string `xml:"domain"`
-	P      string `xml:"p"`
-	SP     string `xml:"sp"`
-	Pct    *int   `xml:"pct"`
+	XMLName  xml.Name `xml:"feedback"`
+	Metadata struct {
+		OrgName   string `xml:"org_name"`
+		Email     string `xml:"email"`
+		ReportID  string `xml:"report_id"`
+		DateRange struct {
+			Begin int64 `xml:"begin"`
+			End   int64 `xml:"end"`
+		} `xml:"date_range"`
+	} `xml:"report_metadata"`
+	Policy struct {
+		Domain string `xml:"domain"`
+		P      string `xml:"p"`
+		SP     string `xml:"sp"`
+		Pct    *int   `xml:"pct"`
+	} `xml:"policy_published"`
+	Records dmarcRecords `xml:"record"`
 }
 
 type dmarcRecordXML struct {
-	Row         dmarcRowXML         `xml:"row"`
-	Identifiers dmarcIdentifiersXML `xml:"identifiers"`
-	AuthResults dmarcAuthResultsXML `xml:"auth_results"`
-}
-
-type dmarcRowXML struct {
-	SourceIP        string             `xml:"source_ip"`
-	Count           int                `xml:"count"`
-	PolicyEvaluated dmarcPolicyEvalXML `xml:"policy_evaluated"`
-}
-
-type dmarcPolicyEvalXML struct {
-	Disposition string `xml:"disposition"`
-	DKIM        string `xml:"dkim"`
-	SPF         string `xml:"spf"`
-}
-
-type dmarcIdentifiersXML struct {
-	HeaderFrom   string `xml:"header_from"`
-	EnvelopeFrom string `xml:"envelope_from"`
-}
-
-type dmarcAuthResultsXML struct {
-	DKIM []dmarcAuthXML `xml:"dkim"`
-	SPF  []dmarcAuthXML `xml:"spf"`
+	Row struct {
+		SourceIP        string `xml:"source_ip"`
+		Count           int    `xml:"count"`
+		PolicyEvaluated struct {
+			Disposition string `xml:"disposition"`
+			DKIM        string `xml:"dkim"`
+			SPF         string `xml:"spf"`
+		} `xml:"policy_evaluated"`
+	} `xml:"row"`
+	Identifiers struct {
+		HeaderFrom   string `xml:"header_from"`
+		EnvelopeFrom string `xml:"envelope_from"`
+	} `xml:"identifiers"`
+	AuthResults struct {
+		DKIM []dmarcAuthXML `xml:"dkim"`
+		SPF  []dmarcAuthXML `xml:"spf"`
+	} `xml:"auth_results"`
 }
 
 type dmarcAuthXML struct {

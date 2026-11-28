@@ -27,7 +27,7 @@ func runLinkGolden(t *testing.T, file string, cases []linkCase) {
 	t.Helper()
 	got := map[string]*httptest.ResponseRecorder{}
 	for _, tc := range cases {
-		got[tc.name] = linkCall(t, newLinkApp(t, nil, tc.short), tc)
+		got[tc.name] = linkCall(t, newLinkApp(t, nil, tc.short, nil), tc)
 	}
 	goldentest.JSON(t, file, goldentest.Recorded(got))
 }
@@ -91,7 +91,7 @@ func TestGoldenCleanJSON(t *testing.T) {
 // The rules page's JSON is the whole table, as Rules holds it.
 func TestRulesJSON(t *testing.T) {
 	t.Parallel()
-	rec := linkCall(t, newLinkApp(t, nil, nil), linkCase{target: "/clean/rules"})
+	rec := linkCall(t, newLinkApp(t, nil, nil, nil), linkCase{target: "/clean/rules"})
 	want, err := json.Marshal(linktools.Rules())
 	if err != nil {
 		t.Fatal(err)

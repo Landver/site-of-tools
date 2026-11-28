@@ -3,13 +3,10 @@ package mailtools
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/miekg/dns"
 )
-
-// DANE TLSA (RFC 6698 / RFC 7672) & MTA-STS Alignment validation.
 
 type TLSARecord struct {
 	Usage        uint8  `json:"usage"`
@@ -30,54 +27,29 @@ type DANEAnalysis struct {
 // CheckDANE queries TLSA records at _25._tcp.<mxHost> and checks DNSSEC Authenticated Data (AD).
 func CheckDANE(ctx context.Context, mxHost string) *DANEAnalysis {
 	res := &DANEAnalysis{Status: "info", StatusMsg: "No DANE TLSA records configured for MX"}
-	mxHost = strings.TrimSuffix(strings.TrimSpace(mxHost), ".")
-	if mxHost == "" {
-		return res
-	}
-
-	tlsaName := fmt.Sprintf("_25._tcp.%s.", mxHost)
-	m := new(dns.Msg)
-	m.SetQuestion(tlsaName, dns.TypeTLSA)
+	m := new(dns.Msg).SetQuestion("_25._tcp."+mxHost+".", dns.TypeTLSA)
 	m.SetEdns0(4096, true)
 	m.AuthenticatedData = true
-
-	c := &dns.Client{Timeout: 3 * time.Second}
-	in, _, err := c.ExchangeContext(ctx, m, "1.1.1.1:53")
-	if err != nil || in == nil {
+	in, _, err := (&dns.Client{Timeout: 3 * time.Second}).ExchangeContext(ctx, m, "1.1.1.1:53")
+	if err != nil {
 		return res
 	}
-
 	for _, ans := range in.Answer {
-		if tlsa, ok := ans.(*dns.TLSA); ok {
-			res.Configured = true
-			res.Records = append(res.Records, TLSARecord{
-				Usage:        tlsa.Usage,
-				Selector:     tlsa.Selector,
-				MatchingType: tlsa.MatchingType,
-				Certificate:  tlsa.Certificate,
-			})
+		if t, ok := ans.(*dns.TLSA); ok {
+			res.Records = append(res.Records, TLSARecord{t.Usage, t.Selector, t.MatchingType, t.Certificate})
 		}
 	}
-
-	if !res.Configured {
+	if len(res.Records) == 0 {
 		return res
 	}
-
-	res.DNSSECValid = in.AuthenticatedData
-	res.RolloverSafe = len(res.Records) >= 2
-
-	if !res.DNSSECValid {
-		res.Status = "warn"
-		res.StatusMsg = "TLSA records found, but DNSSEC validation (AD bit) is missing — untrusted by sending MTAs (RFC 7672)"
-		return res
+	res.Configured, res.DNSSECValid, res.RolloverSafe = true, in.AuthenticatedData, len(res.Records) >= 2
+	switch {
+	case !res.DNSSECValid:
+		res.Status, res.StatusMsg = "warn", "TLSA records found, but DNSSEC validation (AD bit) is missing — untrusted by sending MTAs (RFC 7672)"
+	case res.RolloverSafe:
+		res.Status, res.StatusMsg = "pass", fmt.Sprintf("DANE TLSA validated with DNSSEC (%d records, rollover-ready)", len(res.Records))
+	default:
+		res.Status, res.StatusMsg = "pass", fmt.Sprintf("DANE TLSA validated with DNSSEC (%d record)", len(res.Records))
 	}
-
-	res.Status = "pass"
-	if res.RolloverSafe {
-		res.StatusMsg = fmt.Sprintf("DANE TLSA validated with DNSSEC (%d records, rollover-ready)", len(res.Records))
-	} else {
-		res.StatusMsg = fmt.Sprintf("DANE TLSA validated with DNSSEC (%d record)", len(res.Records))
-	}
-
 	return res
 }

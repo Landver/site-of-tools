@@ -58,11 +58,7 @@ func syncDisposableDomains(ctx context.Context) {
 }
 
 func fetchDomainList(ctx context.Context, client *http.Client, targetURL string) []string {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
-	if err != nil {
-		log.Printf("[mailtools.worker] failed to create sync request for %s: %v", targetURL, err)
-		return nil
-	}
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
 	resp, err := client.Do(req)
 	if err != nil {
 		log.Printf("[mailtools.worker] sync request failed for %s: %v", targetURL, err)

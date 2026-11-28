@@ -20,11 +20,6 @@ type Service struct{}
 
 func NewService() *Service { return &Service{} }
 
-// Inspector is never nil: Register panics on that wiring mistake rather than failing per request.
-type Inspector interface {
-	Parse(raw string) (*Inspection, error)
-}
-
 // maxInput bounds Parse, which is reachable unauthenticated; well above any real URL.
 const maxInput = 64 << 10
 
@@ -155,23 +150,22 @@ func (s *Service) inspect(raw string) (*Inspection, error) {
 	s.describeHost(in, u)
 	s.describePath(in, u)
 
-	in.Params = parsePairs(u.RawQuery, true)
+	in.Params = parsePairs(u.RawQuery)
 	// A warning, not a failure: presigned URLs and magic links carry one on purpose.
 	if keys := secretishNames(in.Params); len(keys) > 0 {
 		in.Notes = append(in.Notes, Note{SevWarn, "Credentials in the query string",
 			strings.Join(keys, ", ") + " looks like a token or a session. A query string reaches the server and its logs, stays in browser history, and can leak to other sites in the Referer header: share this URL as you would a password."})
 	}
-	if strings.Contains(u.RawQuery, ";") && !strings.Contains(u.RawQuery, "&") &&
-		strings.Count(u.RawQuery, ";") >= 1 && len(in.Params) == 1 {
+	if strings.Contains(u.RawQuery, ";") && !strings.Contains(u.RawQuery, "&") {
 		in.Notes = append(in.Notes, Note{SevWarn, "Semicolon separators",
 			"This query separates pairs with ';', which most modern servers no longer accept. It is shown as a single parameter because that is how a server would now read it."})
 	}
 
 	// Parsers that drop the fragment hide OAuth tokens; u.Fragment is decoded, so re-read the raw tail.
-	if frag := rawFragment(raw); frag != "" {
+	if _, frag, _ := strings.Cut(raw, "#"); frag != "" {
 		in.Fragment = u.Fragment
 		if strings.Contains(frag, "=") {
-			in.FragParams = parsePairs(frag, true)
+			in.FragParams = parsePairs(frag)
 			if len(secretishNames(in.FragParams)) > 0 {
 				in.Notes = append(in.Notes, Note{SevFail, "A token in the fragment",
 					"Browsers never send the fragment to a server, but they keep it in history, and anything that logs a full URL keeps it too."})
@@ -191,9 +185,7 @@ func (s *Service) inspect(raw string) (*Inspection, error) {
 func (s *Service) describeHost(in *Inspection, u *url.URL) {
 	in.Host = u.Hostname()
 	in.Port = u.Port()
-	if in.Port != "" && defaultPorts[strings.ToLower(u.Scheme)] == in.Port {
-		in.DefaultPort = true
-	}
+	in.DefaultPort = in.Port != "" && defaultPorts[strings.ToLower(u.Scheme)] == in.Port
 	if u.User != nil {
 		in.User = u.User.Username()
 		_, in.HasPass = u.User.Password()
@@ -204,12 +196,10 @@ func (s *Service) describeHost(in *Inspection, u *url.URL) {
 		return
 	}
 
-	ascii, errA := idna.ToASCII(in.Host)
-	uni, errU := idna.ToUnicode(in.Host)
-	if errA == nil {
+	if ascii, err := idna.ToASCII(in.Host); err == nil {
 		in.HostASCII = ascii
 	}
-	if errU == nil {
+	if uni, err := idna.ToUnicode(in.Host); err == nil {
 		in.HostUnicode = uni
 	}
 	if in.HostASCII != "" && in.HostUnicode != "" && in.HostASCII != in.HostUnicode {
@@ -230,9 +220,6 @@ func (s *Service) describeHost(in *Inspection, u *url.URL) {
 
 // numericIPv4 reads a host as inet_aton and browsers do: "0x7f000001" and "127.1" are 127.0.0.1.
 func numericIPv4(h string) (string, bool) {
-	if h == "" || net.ParseIP(h) != nil {
-		return "", false
-	}
 	parts := strings.Split(h, ".")
 	if len(parts) > 4 {
 		return "", false
@@ -306,7 +293,7 @@ func (s *Service) describePath(in *Inspection, u *url.URL) {
 }
 
 // parsePairs is hand-rolled so order, repeats, valueless keys and broken escapes all survive.
-func parsePairs(raw string, enrich bool) []Param {
+func parsePairs(raw string) []Param {
 	if raw == "" {
 		return nil
 	}
@@ -328,14 +315,22 @@ func parsePairs(raw string, enrich bool) []Param {
 		if p.Value != rawVal {
 			p.RawValue = rawVal
 		}
-		if seen[p.Key] {
-			p.Repeat = true
-		}
+		p.Repeat = seen[p.Key]
 		seen[p.Key] = true
 
-		if enrich {
-			enrichParam(&p, rawVal)
+		// '+' is a space in a query but a real character in base64: show both readings, don't choose.
+		if strings.Contains(rawVal, "+") && looksBase64(strings.ReplaceAll(rawVal, "%3D", "=")) {
+			p.AltValue = rawVal
+			p.Warn = "'+' means a space in a query but is a real character in base64. This value looks like base64, so both readings are shown."
 		}
+		if d, list := splitList(p.Value); d != "" {
+			p.Delimiter, p.List = d, list
+		}
+		// Global rules only: a key alone can't tell ref=facebook from ref=main.
+		p.Tracking = TrackingRuleFor(p.Key)
+		p.Layers = decodeLadder(p.Value)
+		p.Kind = classify(p.Value)
+		p.Nested = nestedLink(&p)
 		out = append(out, p)
 	}
 	return out
@@ -359,30 +354,13 @@ func decodeOrRaw(s string, warn *string, what string) string {
 	return dec
 }
 
-func enrichParam(p *Param, rawVal string) {
-	// '+' is a space in a query but a real character in base64: show both readings, don't choose.
-	if strings.Contains(rawVal, "+") && looksBase64(strings.ReplaceAll(rawVal, "%3D", "=")) {
-		p.AltValue = rawVal
-		p.Warn = "'+' means a space in a query but is a real character in base64. This value looks like base64, so both readings are shown."
-	}
-	if d, list := splitList(p.Value); d != "" {
-		p.Delimiter, p.List = d, list
-	}
-	// Global rules only: a key alone can't tell ref=facebook from ref=main.
-	p.Tracking = TrackingRuleFor(p.Key)
-	p.Layers = decodeLadder(p.Value)
-	p.Kind = classify(p.Value)
-	p.Nested = nestedLink(p)
-}
-
 // nestedLink is the http(s) URL a parameter carries once decoded, or "".
 func nestedLink(p *Param) string {
 	cand := p.Value
 	if len(p.Layers) > 0 {
 		cand = p.Layers[len(p.Layers)-1].Value
 	}
-	u, err := url.Parse(cand)
-	if err != nil || u.Host == "" || !linkableSchemes[strings.ToLower(u.Scheme)] {
+	if !absoluteHTTP(cand) {
 		return ""
 	}
 	return cand
@@ -398,9 +376,6 @@ func splitList(v string) (string, []string) {
 			continue
 		}
 		parts := strings.Split(v, d)
-		if len(parts) < 2 {
-			continue
-		}
 		for _, p := range parts {
 			if p == "" {
 				return "", nil // trailing/doubled delimiter: probably not a list
@@ -413,9 +388,6 @@ func splitList(v string) (string, []string) {
 
 // mixedScriptLabel uses the stdlib's range tables because idna exposes no script data.
 func mixedScriptLabel(host string) (string, []string) {
-	if host == "" {
-		return "", nil
-	}
 	checked := map[string]*unicode.RangeTable{
 		"Latin": unicode.Latin, "Cyrillic": unicode.Cyrillic, "Greek": unicode.Greek,
 		"Han": unicode.Han, "Arabic": unicode.Arabic, "Hebrew": unicode.Hebrew,
@@ -440,9 +412,6 @@ func mixedScriptLabel(host string) (string, []string) {
 
 // removeDotSegments is RFC 3986 §5.2.4 on the escaped path; path.Clean would drop the trailing slash.
 func removeDotSegments(p string) string {
-	if p == "" {
-		return ""
-	}
 	lead := strings.HasPrefix(p, "/")
 	segs := strings.Split(strings.TrimPrefix(p, "/"), "/")
 	out := make([]string, 0, len(segs))
@@ -506,15 +475,6 @@ func canonicalise(u *url.URL) string {
 		}
 	}
 	return c.String()
-}
-
-// rawFragment: u.Fragment is already decoded, which would corrupt parameters inside it.
-func rawFragment(raw string) string {
-	_, frag, ok := strings.Cut(raw, "#")
-	if !ok {
-		return ""
-	}
-	return frag
 }
 
 var secretishKeys = map[string]bool{

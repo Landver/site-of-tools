@@ -43,7 +43,8 @@ func (s *Service) ToCurl(raw string, opt CurlOptions) (string, error) {
 
 	args := []string{"curl"}
 	if m := strings.ToUpper(strings.TrimSpace(opt.Method)); m != "" && m != "GET" {
-		if !isMethodToken(m) {
+		// RFC 9110 token shape: quoting stops injection, this stops a stray newline.
+		if strings.Trim(m, "ABCDEFGHIJKLMNOPQRSTUVWXYZ-_") != "" {
 			return "", fmt.Errorf("%q is not an HTTP method", opt.Method)
 		}
 		args = append(args, "-X", shellQuote(m))
@@ -74,21 +75,17 @@ func (s *Service) ToCurl(raw string, opt CurlOptions) (string, error) {
 	return strings.Join(args, " "), nil
 }
 
-// CurlRequest is a pasted command taken apart; the body is measured, never echoed: it holds passwords.
-type CurlRequest struct {
-	URL       string   `json:"url"`
-	Headers   []Header `json:"headers"`
-	Method    string   `json:"method"`
-	MethodWhy string   `json:"method_why"`
-	BodyBytes int      `json:"body_bytes,omitempty"`
-	Notes     []Note   `json:"notes,omitempty"`
-	bodyFlag  string   // the first flag that carried a body, which MethodWhy names
-}
-
-// CurlParse is a pasted command taken apart, with its URL inspected as Parse does.
+// CurlParse is a pasted command taken apart, its URL inspected as Parse does; the body is measured,
+// never echoed: it holds passwords.
 type CurlParse struct {
-	CurlRequest
+	URL        string      `json:"url"`
+	Headers    []Header    `json:"headers"`
+	Method     string      `json:"method"`
+	MethodWhy  string      `json:"method_why"`
+	BodyBytes  int         `json:"body_bytes,omitempty"`
+	Notes      []Note      `json:"notes,omitempty"`
 	Inspection *Inspection `json:"inspection"`
+	bodyFlag   string      // the first flag that carried a body, which MethodWhy names
 }
 
 // ParseCurl reads a pasted curl command without evaluating it: a shell-shaped tokeniser, not a shell.
@@ -98,11 +95,10 @@ func (s *Service) ParseCurl(cmd string) (*CurlParse, error) {
 	if err != nil {
 		return nil, err
 	}
-	in, err := s.inspect(r.URL)
-	if err != nil {
+	if r.Inspection, err = s.inspect(r.URL); err != nil {
 		return nil, err
 	}
-	return &CurlParse{CurlRequest: *r, Inspection: in}, nil
+	return r, nil
 }
 
 // urlencodeData encodes a --data-urlencode argument as curl does; "@file" is left alone.
@@ -121,7 +117,7 @@ func urlencodeData(v string) string {
 }
 
 // readCurl tokenises cmd and accounts for its URL, headers, method and body.
-func readCurl(cmd string) (*CurlRequest, error) {
+func readCurl(cmd string) (*CurlParse, error) {
 	if cmd == "" {
 		return nil, fmt.Errorf("no command given")
 	}
@@ -134,7 +130,7 @@ func readCurl(cmd string) (*CurlRequest, error) {
 		// A shell would wait for more input; any parse would be a guess.
 		return nil, fmt.Errorf("the command has a quote that is never closed")
 	}
-	r := &CurlRequest{}
+	r := &CurlParse{}
 	i := 0
 	for i < len(toks) && isPromptNoise(toks[i]) {
 		i++
@@ -194,7 +190,7 @@ func readCurl(cmd string) (*CurlRequest, error) {
 			get = get || strings.ContainsRune(bools, 'G')
 			head = head || strings.ContainsRune(bools, 'I')
 		}
-		if !hasVal && curlFlagTakesArg(name) && i < len(toks) {
+		if !hasVal && (curlArgFlags[name] || len(name) == 2 && strings.IndexByte(curlArgShorts, name[1]) >= 0) && i < len(toks) {
 			// Consume it even for flags we ignore, or the file after -o or body after -d becomes the URL.
 			val, hasVal = toks[i], true
 			i++
@@ -289,7 +285,10 @@ func shellSplit(s string) ([]string, shellInfo) {
 	}
 	// A shell substitutes these before curl runs, so the text is not what curl gets.
 	expansion := func(i int) {
-		if i+1 < len(s) {
+		if s[i] == '`' {
+			info.expansion = true
+		}
+		if s[i] == '$' && i+1 < len(s) {
 			n := s[i+1]
 			if n == '(' || n == '{' || n == '_' || n >= 'A' && n <= 'Z' || n >= 'a' && n <= 'z' {
 				info.expansion = true
@@ -352,12 +351,7 @@ func shellSplit(s string) ([]string, shellInfo) {
 						continue
 					}
 				}
-				if s[j] == '$' {
-					expansion(j)
-				}
-				if s[j] == '`' {
-					info.expansion = true
-				}
+				expansion(j)
 				cur.WriteByte(s[j])
 				j++
 			}
@@ -378,12 +372,7 @@ func shellSplit(s string) ([]string, shellInfo) {
 			push()
 			i++
 		default:
-			if c == '$' {
-				expansion(i)
-			}
-			if c == '`' {
-				info.expansion = true
-			}
+			expansion(i)
 			cur.WriteByte(c)
 			open = true
 			i++
@@ -410,41 +399,12 @@ func ansiCDecode(s string) string {
 			continue
 		}
 		i++
-		switch c := s[i]; c {
-		case 'n':
-			b.WriteByte('\n')
+		switch c := s[i]; {
+		case ansiEscapes[c] != 0:
+			b.WriteByte(ansiEscapes[c])
 			i++
-		case 't':
-			b.WriteByte('\t')
-			i++
-		case 'r':
-			b.WriteByte('\r')
-			i++
-		case 'a':
-			b.WriteByte(7)
-			i++
-		case 'b':
-			b.WriteByte(8)
-			i++
-		case 'f':
-			b.WriteByte(12)
-			i++
-		case 'v':
-			b.WriteByte(11)
-			i++
-		case 'e', 'E':
-			b.WriteByte(27)
-			i++
-		case '\\', '\'', '"', '?':
-			b.WriteByte(c)
-			i++
-		case 'x', 'u', 'U':
-			width := 2
-			if c == 'u' {
-				width = 4
-			} else if c == 'U' {
-				width = 8
-			}
+		case c == 'x' || c == 'u' || c == 'U':
+			width := map[byte]int{'x': 2, 'u': 4, 'U': 8}[c]
 			i++
 			j := i
 			for j < len(s) && j < i+width && isHexDigit(s[j]) {
@@ -481,6 +441,9 @@ func ansiCDecode(s string) string {
 	return b.String()
 }
 
+var ansiEscapes = map[byte]byte{'n': '\n', 't': '\t', 'r': '\r', 'a': 7, 'b': 8, 'f': 12, 'v': 11, 'e': 27, 'E': 27,
+	'\\': '\\', '\'': '\'', '"': '"', '?': '?'}
+
 // curlArgFlags lists long flags taking a value; any missing one lets a file name or body pose as the URL.
 var curlArgFlags = map[string]bool{
 	"--header": true, "--url": true, "--request": true, "--data": true,
@@ -498,13 +461,6 @@ var curlArgFlags = map[string]bool{
 
 // curlArgShorts is a string because splitCurlFlag walks a cluster like "-sSLXPOST" byte by byte.
 const curlArgShorts = "AbCcDdEeFHKmoPQrTtUuwXxYyz"
-
-func curlFlagTakesArg(name string) bool {
-	if strings.HasPrefix(name, "--") {
-		return curlArgFlags[name]
-	}
-	return len(name) == 2 && strings.IndexByte(curlArgShorts, name[1]) >= 0
-}
 
 // splitCurlFlag walks a cluster like "-sSLXPOST" to the first letter taking a value; the rest is that value.
 func splitCurlFlag(t string) (name, val string, hasVal bool) {
@@ -562,20 +518,6 @@ func looksLikeURL(t string) bool {
 func isCurlWord(t string) bool {
 	t = strings.ToLower(strings.TrimSuffix(t, ".exe"))
 	return t == "curl" || strings.HasSuffix(t, "/curl")
-}
-
-// isMethodToken enforces RFC 9110's token shape: quoting stops injection, this stops a stray newline.
-func isMethodToken(m string) bool {
-	if m == "" {
-		return false
-	}
-	for i := 0; i < len(m); i++ {
-		c := m[i]
-		if !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c == '-' || c == '_') {
-			return false
-		}
-	}
-	return true
 }
 
 func isHexDigit(c byte) bool {

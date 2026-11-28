@@ -102,14 +102,10 @@ func ExtractDomain(input string) string {
 	// Strip URI scheme or path if user pasted a URL
 	input = strings.TrimPrefix(input, "https://")
 	input = strings.TrimPrefix(input, "http://")
-	if slash := strings.Index(input, "/"); slash != -1 {
-		input = input[:slash]
-	}
+	input, _, _ = strings.Cut(input, "/")
 	// Only strip port if it's host:port, NOT an IPv6 address
 	if strings.Count(input, ":") == 1 {
-		if colon := strings.Index(input, ":"); colon != -1 {
-			input = input[:colon]
-		}
+		input, _, _ = strings.Cut(input, ":")
 	}
 	return cleanDomain(input)
 }

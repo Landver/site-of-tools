@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -35,7 +36,7 @@ func fragmentIsNotADocument(t *testing.T, e *echo.Echo, target string) {
 // Sweeps the late-added routes so a new page cannot quietly skip golden rule #2.
 func TestEveryContentRouteHonoursNegotiation(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 
 	targets := []string{
 		"/clean?u=https%3A%2F%2Fexample.com%2F%3Futm_source%3Dx",
@@ -67,14 +68,14 @@ func TestEveryContentRouteHonoursNegotiation(t *testing.T) {
 // Opaque URLs keep their whole payload in Opaque, so a diff skipping it calls different URLs identical.
 func TestDiffSeesOpaqueURLs(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 
 	for _, pair := range [][2]string{
 		{"javascript:alert(1)", "javascript:fetch('http://evil')"},
 		{"mailto:a@example.com", "mailto:b@example.com"},
 		{"tel:+15551234", "tel:+19995678"},
 	} {
-		target := "/diff?a=" + urlEscape(pair[0]) + "&b=" + urlEscape(pair[1])
+		target := "/diff?a=" + url.QueryEscape(pair[0]) + "&b=" + url.QueryEscape(pair[1])
 		rec := request(t, e, http.MethodGet, target, asJSON)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("%s: %d (body %s)", target, rec.Code, rec.Body)
@@ -104,10 +105,10 @@ func TestDiffSeesOpaqueURLs(t *testing.T) {
 // Taking a command apart is the half people want: DevTools' "Copy as cURL" is where most come from.
 func TestCurlParsesAPastedCommand(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 
 	cmd := "curl 'https://example.com/a?b=1' -H 'Accept: application/json' -H 'X-Trace: 42'"
-	rec := request(t, e, http.MethodGet, "/curl?curl="+urlEscape(cmd), asJSON)
+	rec := request(t, e, http.MethodGet, "/curl?curl="+url.QueryEscape(cmd), asJSON)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("= %d (body %s)", rec.Code, rec.Body)
 	}
@@ -129,10 +130,10 @@ func TestCurlParsesAPastedCommand(t *testing.T) {
 // The output is pasted into a shell: quotes or a command substitution must not escape the quoting.
 func TestToCurlQuotesAHostileURL(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 
 	hostile := "https://example.com/?a='$(touch /tmp/pwned)'&b=`id`"
-	rec := request(t, e, http.MethodGet, "/curl?u="+urlEscape(hostile), asJSON)
+	rec := request(t, e, http.MethodGet, "/curl?u="+url.QueryEscape(hostile), asJSON)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("= %d (body %s)", rec.Code, rec.Body)
 	}
@@ -153,9 +154,9 @@ func TestToCurlQuotesAHostileURL(t *testing.T) {
 // POST, because the point is pasting more text than a query string will carry.
 func TestExtractAcceptsPOST(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 
-	body := strings.NewReader("text=" + urlEscape("see https://a.example and https://b.example and https://a.example again"))
+	body := strings.NewReader("text=" + url.QueryEscape("see https://a.example and https://b.example and https://a.example again"))
 	req := httptest.NewRequest(http.MethodPost, "/extract", body)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "*/*")
@@ -187,10 +188,10 @@ func TestExtractAcceptsPOST(t *testing.T) {
 // Two utm_source parameters is a real bug, so a builder replaces rather than appends.
 func TestUTMReplacesRatherThanAppends(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 
 	rec := request(t, e, http.MethodGet,
-		"/utm?u="+urlEscape("https://example.com/?utm_source=old&keep=1")+"&utm_source=new&utm_medium=email", asJSON)
+		"/utm?u="+url.QueryEscape("https://example.com/?utm_source=old&keep=1")+"&utm_source=new&utm_medium=email", asJSON)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("= %d (body %s)", rec.Code, rec.Body)
 	}
@@ -212,7 +213,7 @@ func TestUTMReplacesRatherThanAppends(t *testing.T) {
 // The page's reason to exist: "a b" is "a+b" after a ? and "a%20b" inside a path.
 func TestEncodeShowsQueryAndPathApart(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 
 	rec := request(t, e, http.MethodGet, "/encode?v=a%20b", asJSON)
 	if rec.Code != http.StatusOK {
@@ -247,7 +248,7 @@ func TestEncodeShowsQueryAndPathApart(t *testing.T) {
 // The extension refreshes daily and caches on the version, so without an ETag each refresh refetches all.
 func TestRulesCatalogIsCacheableAndComplete(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 
 	rec := request(t, e, http.MethodGet, "/clean/rules", asJSON)
 	if rec.Code != http.StatusOK {
@@ -304,14 +305,14 @@ func TestRulesCatalogIsCacheableAndComplete(t *testing.T) {
 // TestBadInputIsAFourHundredNotACrash across every route that parses something.
 func TestBadInputIsAFourHundredNotACrash(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 
 	for _, target := range []string{
-		"/?u=" + urlEscape("ht tp://not a url"),
-		"/clean?u=" + urlEscape(""),
-		"/diff?a=" + urlEscape("https://a.com") + "&b=",
-		"/curl?curl=" + urlEscape("curl"),
-		"/utm?u=" + urlEscape("   "),
+		"/?u=" + url.QueryEscape("ht tp://not a url"),
+		"/clean?u=" + url.QueryEscape(""),
+		"/diff?a=" + url.QueryEscape("https://a.com") + "&b=",
+		"/curl?curl=" + url.QueryEscape("curl"),
+		"/utm?u=" + url.QueryEscape("   "),
 		"/encode?v=",
 	} {
 		rec := request(t, e, http.MethodGet, target, asJSON)
@@ -321,26 +322,10 @@ func TestBadInputIsAFourHundredNotACrash(t *testing.T) {
 	}
 }
 
-func urlEscape(s string) string {
-	var b strings.Builder
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.ContainsRune("-_.~", rune(c)) {
-			b.WriteByte(c)
-			continue
-		}
-		const hex = "0123456789ABCDEF"
-		b.WriteByte('%')
-		b.WriteByte(hex[c>>4])
-		b.WriteByte(hex[c&0x0f])
-	}
-	return b.String()
-}
-
 // These two bypass negotiation but must still render: a missing {{define}} would serve 200 and nothing.
 func TestStaticPagesRender(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 
 	for _, tc := range []struct{ target, want string }{
 		{"/encoding", "percent"},
@@ -365,7 +350,7 @@ func TestStaticPagesRender(t *testing.T) {
 func TestSitemapListsOnlyIndexablePages(t *testing.T) {
 	t.Parallel()
 	// RegisterSEO is wired in main.go, not Register, so this repeats main's wiring and covers it too.
-	e := newLinkApp(t, nil, nil)
+	e := newLinkApp(t, nil, nil, nil)
 	platform.RegisterSEO(e, "https://link.example", linktools.SitemapPages)
 
 	rec := request(t, e, http.MethodGet, "/sitemap.xml", asHTML)
@@ -389,7 +374,7 @@ func TestSitemapListsOnlyIndexablePages(t *testing.T) {
 // The offline shortener points at a dead port, so every database call fails like a real outage.
 func TestStorageFailureIsNotEchoedToTheCaller(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, offlineShortener(t))
+	e := newLinkApp(t, nil, offlineShortener(t), nil)
 	keyed := map[string]string{"Accept": "*/*", "X-Api-Key": testAPIKey}
 
 	for _, tc := range []struct{ method, target string }{
@@ -412,7 +397,7 @@ func TestStorageFailureIsNotEchoedToTheCaller(t *testing.T) {
 // The kill switch is a write, gated like every other.
 func TestRevokeNeedsTheKey(t *testing.T) {
 	t.Parallel()
-	e := newLinkApp(t, nil, offlineShortener(t))
+	e := newLinkApp(t, nil, offlineShortener(t), nil)
 
 	for _, h := range []map[string]string{
 		asJSON,
@@ -424,7 +409,7 @@ func TestRevokeNeedsTheKey(t *testing.T) {
 		}
 	}
 	// With no shortener at all it is 503, not 401: the feature being off outranks the credentials.
-	off := newLinkApp(t, nil, nil)
+	off := newLinkApp(t, nil, nil, nil)
 	if rec := request(t, off, http.MethodDelete, "/short/abcdefg", asJSON); rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("DELETE with no shortener = %d, want 503", rec.Code)
 	}

@@ -13,7 +13,6 @@ func FragmentTemplates() (*template.Template, error) {
 		"apexURL":    func() string { return "" },
 		"navTools":   func() []struct{} { return nil },
 		"navCatalog": func() []struct{} { return nil },
-		"toolURL":    func(sub string) string { return "https://" + sub + ".corpberry.com" },
 	}).ParseFS(Templates, "templates/*.html")
 }
 
