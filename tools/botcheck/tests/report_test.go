@@ -105,11 +105,11 @@ func TestResultTemplateShowsNewSections(t *testing.T) {
 	}
 	body := renderResult(t, rep)
 	for _, want := range []string{
-		"Detected environment:",      // G56 line
+		"Detected environment:",      // line
 		"Chrome 125 · macOS · Blink", // names environment
-		"raw fingerprint",            // G54 dump card
+		"raw fingerprint",            // dump card
 		"webdriver",                  // POSTed values inside
-		">why</summary>",             // G55 per-signal expander
+		">why</summary>",             // per-signal expander
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("result fragment missing %q:\n%s", want, body)

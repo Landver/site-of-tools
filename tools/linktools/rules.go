@@ -6,7 +6,7 @@ import (
 )
 
 // Hand-written, not ClearURLs' catalog: that is LGPL-3.0, misses gbraid/wbraid/gclsrc/ttclid, and rewrites
-// hosts and paths (report §7). Matching is exact or literal prefix, never regex, so each rule is reviewable.
+// hosts and paths. Matching is exact or literal prefix, never regex, so each rule is reviewable.
 
 // RulesVersion is bumped by hand on any table change; the extension caches the catalog keyed on it.
 const RulesVersion = "2026-10-04"
@@ -21,7 +21,7 @@ type Class uint8
 const (
 	ClassClick     Class = iota // an ad click ID: nothing user-visible is lost
 	ClassSession                // a visit, placement or share breadcrumb
-	ClassPerson                 // identifies an individual — the reason A4 exists
+	ClassPerson                 // identifies an individual — the reason Clean exists
 	ClassAffiliate              // pays someone: listed, and OFF by default
 )
 
@@ -57,7 +57,8 @@ func (c Class) why() string {
 	return "tracking"
 }
 
-// Rule is one tracking-table entry; ambiguous names (ref) ship host-scoped or not at all (report §3).
+// Rule is one tracking-table entry; ambiguous names (ref) ship host-scoped or not at all:
+// the name alone cannot tell ref=facebook (tracker) from ref=main (a git branch).
 type Rule struct {
 	Param  string   `json:"param"`            // exact parameter name, lowercase; or the prefix when Prefix
 	Prefix bool     `json:"prefix,omitempty"` // match Param as a prefix: "utm_", "mtm_", "pd_rd_"
@@ -68,7 +69,8 @@ type Rule struct {
 	Doc    string   `json:"doc,omitempty"`  // vendor doc URL, or "" when the entry is only believed
 }
 
-// applies reports whether this rule may fire for host; affiliate rules only when asked (report §3.3).
+// applies reports whether this rule may fire for host; affiliate rules only when asked:
+// stripping an affiliate tag takes money from whoever published the link.
 func (r Rule) applies(host string, affiliate bool) bool {
 	if r.Class == ClassAffiliate && !affiliate {
 		return false
@@ -104,12 +106,12 @@ type Deny struct {
 	Why    string   `json:"why"`
 }
 
-// Tracking table (report §1). Deliberately omitted: amazon th/psc (variant selectors), substack
+// Tracking table. Deliberately omitted: amazon th/psc (variant selectors), substack
 // publication_id/post_id (record IDs), Shopify's _pos/_ss/_psq/pr_* (custom domains need a fetch),
 // and si on Spotify (reported to gate playlist invites).
 
 var trackingRules = []Rule{
-	// --- Google Ads and Analytics (report §1.1) ---
+	// --- Google Ads and Analytics ---
 	{Param: "gclid", Origin: "Google Ads", Class: ClassClick, Note: "Auto-tagged onto every ad click.", Doc: "https://support.google.com/google-ads/answer/6305348"},
 	{Param: "gclsrc", Origin: "Google Ads", Class: ClassClick, Note: "Names the click source (aw.ds, 3p.ds)."},
 	{Param: "gbraid", Origin: "Google Ads", Class: ClassClick, Note: "iOS web-to-app click cohort, added after Apple's tracking prompt (ATT).", Doc: "https://support.google.com/google-ads/answer/16297842"},
@@ -123,7 +125,7 @@ var trackingRules = []Rule{
 	{Param: "ga_", Prefix: true, Origin: "Google Analytics for email", Class: ClassSession, Note: "Legacy campaign family."},
 	{Param: "gs_l", Origin: "Google Search", Class: ClassSession, Note: "Result-position log from the search page."},
 
-	// --- Meta (report §1.2) ---
+	// --- Meta ---
 	{Param: "fbclid", Origin: "Meta", Class: ClassClick, Note: "Becomes the fbc identifier server-side, so it outlives the click."},
 	{Param: "fb_action_ids", Origin: "Facebook", Class: ClassSession},
 	{Param: "fb_action_types", Origin: "Facebook", Class: ClassSession},
@@ -137,7 +139,7 @@ var trackingRules = []Rule{
 	{Param: "__cft__", Prefix: true, Hosts: []string{"facebook.com"}, Origin: "Facebook", Class: ClassSession, Note: "Click-tracking blob; the real key is __cft__[0]."},
 	{Param: "__xts__", Prefix: true, Hosts: []string{"facebook.com"}, Origin: "Facebook", Class: ClassSession, Note: "Click-tracking blob; the real key is __xts__[0]."},
 
-	// --- Microsoft, TikTok, X, Yandex (report §1.3) ---
+	// --- Microsoft, TikTok, X, Yandex ---
 	{Param: "msclkid", Origin: "Microsoft Advertising", Class: ClassClick, Note: "A 32-character GUID, unique per click, auto-tagged on by default.", Doc: "https://learn.microsoft.com/en-us/advertising/msa-help/hlp_ba_proc_microsoftclickid"},
 	{Param: "ttclid", Origin: "TikTok Ads", Class: ClassClick, Note: "TikTok tells advertisers to store it 28 days or more and replay it to the Events API.", Doc: "https://ads.tiktok.com/help/article/tiktok-click-id"},
 	{Param: "tt_medium", Origin: "TikTok", Class: ClassSession},
@@ -155,7 +157,7 @@ var trackingRules = []Rule{
 	{Param: "yclid", Origin: "Yandex.Direct", Class: ClassClick},
 	{Param: "_openstat", Origin: "Openstat", Class: ClassSession, Note: "Base64 of four campaign fields."},
 
-	// --- Email and marketing automation (report §1.4) ---
+	// --- Email and marketing automation ---
 	{Param: "mc_cid", Origin: "Mailchimp", Class: ClassSession, Note: "The Mailchimp ID for the campaign that generated the link.", Doc: "https://mailchimp.com/developer/marketing/docs/e-commerce/"},
 	{Param: "mc_eid", Origin: "Mailchimp", Class: ClassPerson, Note: "Your subscriber ID in the sender's Mailchimp list.", Doc: "https://mailchimp.com/developer/marketing/docs/e-commerce/"},
 	{Param: "mc_tc", Origin: "Mailchimp", Class: ClassSession},
@@ -175,14 +177,14 @@ var trackingRules = []Rule{
 	{Param: "bsft_", Prefix: true, Origin: "Blueshift", Class: ClassPerson, Note: "Blueshift's email click family."},
 	// No Braze entry: its tracking rewrites the host (ablink.<brand>.com) instead of adding a parameter.
 
-	// --- Open analytics families (report §1.5) ---
+	// --- Open analytics families ---
 	{Param: "utm_", Prefix: true, Origin: "Google Analytics, and by now everyone", Class: ClassSession, Note: "The campaign family: source, medium, campaign, term, content, id, source_platform, creative_format, marketing_tactic.", Doc: "https://matomo.org/faq/reports/how-to-build-campaign-tracking-urls/"},
 	{Param: "mtm_", Prefix: true, Origin: "Matomo 4+", Class: ClassSession, Note: "Matomo's eight documented campaign parameters.", Doc: "https://matomo.org/faq/how-to/faq_120/"},
 	{Param: "pk_", Prefix: true, Origin: "Piwik / Matomo 3", Class: ClassSession, Note: "Kept working for backwards compatibility.", Doc: "https://matomo.org/faq/how-to/faq_120/"},
 	{Param: "piwik_", Prefix: true, Origin: "Piwik", Class: ClassSession},
 	{Param: "matomo_", Prefix: true, Origin: "Matomo", Class: ClassSession},
 
-	// --- Site-scoped (report §1.6) ---
+	// --- Site-scoped ---
 	// Instagram's are global on purpose: they ride links shared out of the app, so they land on other hosts.
 	{Param: "igshid", Origin: "Instagram", Class: ClassSession, Note: "Share ID, added to links shared out of the app."},
 	{Param: "igsh", Origin: "Instagram", Class: ClassSession, Note: "Share ID, newer form."},
@@ -220,7 +222,7 @@ var trackingRules = []Rule{
 	{Param: "showwelcomeonshare", Hosts: []string{"substack.com"}, Origin: "Substack", Class: ClassSession},
 }
 
-// Never strip (report §2), checked before any rule: failures here are dead reset links and 403s.
+// Never strip, checked before any rule: failures here are dead reset links and 403s.
 
 var denyList = []Deny{
 	{Param: "q", Why: "The search is gone. On google.com/url?q= it is the destination itself, so deleting it turns an unwrap into a dead link."},

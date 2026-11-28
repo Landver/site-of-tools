@@ -213,7 +213,7 @@ func TestBotProtectionReadsAsRefusal(t *testing.T) {
 	}
 }
 
-// TestPersonaIsSent and reported, so "who was refused" is answerable (A17).
+// TestPersonaIsSent and reported, so "who was refused" is answerable.
 func TestPersonaIsSent(t *testing.T) {
 	var ua string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

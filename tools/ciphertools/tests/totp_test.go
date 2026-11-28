@@ -77,7 +77,7 @@ func TestHOTPRFC4226Vectors(t *testing.T) {
 	}
 }
 
-// Base32 secrets arrive lower case, grouped by spaces or dashes, padded or not (docs/03, TOTP).
+// Base32 secrets arrive lower case, grouped by spaces or dashes, padded or not.
 func TestTOTPSecretNormalised(t *testing.T) {
 	const now = "1700000000"
 	want := totpOf(t, url.Values{"secret": {"GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"}, "now": {now}})

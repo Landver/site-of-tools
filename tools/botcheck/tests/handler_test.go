@@ -133,7 +133,7 @@ func TestIndexShowsIP2LocationCredit(t *testing.T) {
 }
 
 func TestIndexShowsSpamhausCredit(t *testing.T) {
-	// ip_blocklisted (G37) can surface Spamhaus DROP data, so the page must credit them too.
+	// ip_blocklisted can surface Spamhaus DROP data, so the page must credit them too.
 	rec := get(newTestApp(fakeLooker{}), "/", map[string]string{"Accept": "text/html"})
 	body := rec.Body.String()
 	if !strings.Contains(body, "The Spamhaus Project") || !strings.Contains(body, "spamhaus.org/blocklists/do-not-route-or-peer") {
@@ -302,7 +302,7 @@ func TestCheckQuickWinSignalsThroughHandler(t *testing.T) {
 }
 
 func TestCheckGoodBotThroughHandler(t *testing.T) {
-	// G36: Applebot from Apple's AS714 is a verified good bot; GET / is the path a real crawler hits.
+	// Applebot from Apple's AS714 is a verified good bot; GET / is the path a real crawler hits.
 	const applebot = "Mozilla/5.0 (Applebot/0.1; +http://www.apple.com/go/applebot)"
 	looker := fakeLooker{res: &iptools.Result{ASN: "714", ASName: "Apple Inc."}}
 	rec := get(newTestApp(looker), "/", map[string]string{"Accept": "application/json", "User-Agent": applebot})
@@ -376,7 +376,7 @@ func TestCheckDatacenterPlusHeadlessIsBot(t *testing.T) {
 }
 
 func TestCheckGPUCoherenceThroughHandler(t *testing.T) {
-	// G07/G08: an Apple GPU pair is self-consistent (G07 silent) but impossible on Windows (G08 fires).
+	// an Apple GPU pair is self-consistent but impossible on Windows.
 	const winUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
 	body := `{"navMainUA":"` + winUA + `","webglVendor":"Google Inc. (Apple)",` +
 		`"webglRenderer":"ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)"}`
@@ -424,7 +424,7 @@ func TestServiceWorkerScriptServed(t *testing.T) {
 }
 
 func TestCheckCrossContextSignalsThroughHandler(t *testing.T) {
-	// G03: a Service Worker leaks Linux UA, platform and cores under a macOS top frame (Bright Data).
+	// a Service Worker leaks Linux UA, platform and cores under a macOS top frame (Bright Data).
 	body := `{"navMainUA":"` + chromeMacUA + `","hardwareCores":8,"uaData":{"platform":"macOS"},` +
 		`"swUA":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",` +
 		`"swPlatform":"Linux","swCores":4}`
@@ -447,7 +447,7 @@ func TestCheckCrossContextSignalsThroughHandler(t *testing.T) {
 }
 
 func TestCheckDeepTamperSignalsThroughHandler(t *testing.T) {
-	// G04: nativeToStringOK stays true, since keeping the shallow check green is the proxy's purpose.
+	// nativeToStringOK stays true, since keeping the shallow check green is the proxy's purpose.
 	body := `{"v":2,"nativeToStringOK":true,"nativeDescriptorsOK":false,"nativeCallNewOK":false,"nativeToStringProxied":true}`
 	rec := post(newTestApp(fakeLooker{}), "/check", body, map[string]string{"Accept": "application/json", "User-Agent": chromeMacUA})
 	var rep botcheck.Report
@@ -527,7 +527,7 @@ var staleV2ClientBody = `{"v":2,"nativeToStringOK":true,"hasChromeObject":true,`
 	`"codecH264":true,"codecAAC":true,"fontCount":8,"productSub":"20030107","engine":"blink"}`
 
 func TestCheckHeaderClusterThroughHandler(t *testing.T) {
-	// G06: three soft header signals form the cluster (100 → 75); Sec-Fetch-Mode keeps a fourth out.
+	// three soft header signals form the cluster (100 → 75); Sec-Fetch-Mode keeps a fourth out.
 	rec := post(newTestApp(fakeLooker{}), "/check", cleanClientBody, map[string]string{
 		"Accept": "*/*", "User-Agent": chromeMacUA, "Sec-Fetch-Mode": "cors",
 	})
@@ -614,7 +614,7 @@ func TestCheckV3SignalsThroughHandler(t *testing.T) {
 }
 
 func TestCheckWebRTCMismatchThroughHandler(t *testing.T) {
-	// G09: RemoteAddr 192.0.2.1 is the egress; a differing PUBLIC candidate fires, a private one doesn't.
+	// RemoteAddr 192.0.2.1 is the egress; a differing PUBLIC candidate fires, a private one doesn't.
 	postIPs := func(ips string) botcheck.Report {
 		body := `{"v":3,"navMainUA":"` + chromeMacUA + `","webrtcIPs":[` + ips + `]}`
 		rec := post(newTestApp(fakeLooker{}), "/check", body, map[string]string{"Accept": "application/json", "User-Agent": chromeMacUA})
@@ -705,7 +705,7 @@ func TestCheckV4SignalsThroughHandler(t *testing.T) {
 			t.Errorf("%s should fire through the handler:\n%s", id, rec.Body.String())
 		}
 	}
-	// The env's entropy half is never scored but echoes into the raw-dump payload (G54).
+	// The env's entropy half is never scored but echoes into the raw-dump payload.
 	if rep.ClientPayload == nil || rep.ClientPayload.Env.GPC == nil || !*rep.ClientPayload.Env.GPC ||
 		rep.ClientPayload.Env.StorageQuotaMB != 285000 || rep.ClientPayload.Env.Permissions.Geolocation != "prompt" {
 		t.Errorf("env entropy fields should bind into the echoed payload: %+v", rep.ClientPayload.Env)

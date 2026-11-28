@@ -434,7 +434,7 @@ func absoluteHTTP(s string) bool {
 	return false
 }
 
-// Proofpoint urldefense (wrapper report §4); decoding needs no API key despite Proofpoint's docs.
+// Proofpoint urldefense; the formats are self-contained, so decoding needs no API key despite Proofpoint's docs.
 
 var (
 	// v1/v2 regex the tail on purpose: the target may hold a raw '&', so it ends at the next KNOWN

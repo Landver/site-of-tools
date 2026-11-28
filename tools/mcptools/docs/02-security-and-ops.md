@@ -16,7 +16,7 @@ serves every subdomain), upstreams we are a guest of, the domain's reputation
    the [owner key](#owner-key) → 404.
 3. A browser `GET`, `/mcp/owner` aside → the landing page; other `GET`/`DELETE` → the SDK's 405.
 4. `Sec-Fetch-Site: cross-site` or `same-site` → 403.
-5. All of `/mcp`, per address: 20/s, burst 100 → 429.
+5. One rate limit per address over all of `/mcp` → 429.
 6. Body over 1 MiB → 413; a JSON-RPC batch → 400.
 7. A foreign `Origin` is served and logged (`mcp: foreign Origin`).
 8. Raw IP, host, user agent and HTTP context into the context.
@@ -34,11 +34,8 @@ connectors call from Anthropic's cloud with an undocumented `Origin`, and Go's
 
 1. `"arguments": null` is read as none.
 2. `recover` → an "Internal error" result, stack logged without arguments.
-3. Deadline: 25 s `ip_lookup`, DNS and botcheck tools, 20 s
-   `link_redirect_chain` and `link_headers_inspect`, 20 s owner tools, 15 s heavy
-   cipher and mail (`mail_domain_health`, `mail_check_dnsbl`, `mail_dmarc_parse`),
-   5 s the rest and other methods; a hang-up cancels the call
-   (`context.AfterFunc`).
+3. Deadline: the tool's own (`toolSpec` in `registry.go`), the quick one for
+   other methods; a hang-up cancels the call (`context.AfterFunc`).
 4. Rate: the tool's limiter; any other method only the gate's per-address limit.
 5. Capacity: the tool's cap; full → "Busy". Heavy cipher ops hold their memory
    budget in `ciphertools.Limits.Run`, and `link_short_resolve` checks the
@@ -57,24 +54,18 @@ the [Cloudflare-only proxy](../../../docs/DEPLOYMENT.md#4-client-ip-trust-model)
 | `link_redirect_chain`, `link_headers_inspect` | the name deny list, then ports 80/443 on every dial; no proxy, no keep-alive |
 | MTA-STS and VMC in `mail_domain_health` | `mailtools.Service`'s one client: port 443, the name deny list first, no proxy, no keep-alive, no redirects |
 | nameserver probes in `dns_consistency`, `dns_trace` | the guard's address check (`nsRoutable`) |
-| RDAP (`dns_domain_info`, `dns_consistency`), crt.sh | own host direct, other hops guarded; each 1/s (burst 5) process-wide |
-| Shodan in `ip_lookup`, `botcheck_score` | fixed host, 1/s (burst 5) process-wide; DNS is given the service without it |
+| RDAP (`dns_domain_info`, `dns_consistency`), crt.sh | own host direct, other hops guarded; each rate-limited process-wide |
+| Shodan in `ip_lookup`, `botcheck_score` | fixed host, rate-limited process-wide; DNS is given the service without it |
 
 ## Rate limits and caps
 
 Keyed by `platform.RateLimitKey` (IPv4 address, IPv6 /64, one bucket for junk).
-Each package's `Limits`, built once in `main.go`, serves its REST routes and tools.
+Each package's `Limits`, built once at startup, serves its REST routes and tools.
 
-| Tools | Rate (burst) | Cap in flight |
-|---|---|---|
-| `ip_lookup`; `botcheck_score` | 2/s (10) each | 8 each |
-| `dns_lookup`; `dns_domain_info` | 2/s (10), one store | 8; 4 of its own |
-| `dns_consistency`, `dns_trace` | 1 per 2 s (3) | 4 |
-| `link_redirect_chain`, `link_headers_inspect`; owner tools (REST `/short`'s store) | 1/s (5) each | 4; — |
-| `mail_domain_health`, `mail_check_dnsbl`, `mail_dmarc_parse` | 2/s (10) | 8 |
-| `link_short_resolve` | 20/s (60), plus 200/s (400) for everyone | — |
-| cipher `jwt_sign`, `password_hash`, `password_verify`, `keys_generate`, `dpop_generate` | 1/s (5) | 256 MiB of memory |
-| other cipher, link and mail tools, `ip_cidr`, `site_blog` (MCP-only) | 10/s (50) per package | — |
+The cipher ops that derive keys or hash passwords have their own limiter and
+a memory budget instead of a count cap; `link_short_resolve` adds a global
+limit on top of its per-client one; `site_blog` is MCP-only, so its limiter
+lives in `site.go`.
 
 A client holds at most a quarter of a cap unless it holds nothing. A heavy op
 weighs Argon2's or scrypt's memory parameter, else 16 MiB. Hosted connectors
@@ -98,7 +89,7 @@ compared as SHA-256 in constant time before any other check; no key or a wrong
 one gets an unknown path's 404, so only the key's holder learns the endpoint
 exists. Both headers are deleted before the SDK, which copies headers into
 every handler. Configure it per user (`claude mcp add --scope user … --header
-"X-Api-Key: …"`), never in a committed `.mcp.json`.
+"X-Api-Key: …"`), never in a committed project MCP config.
 
 ## Logs and licences
 

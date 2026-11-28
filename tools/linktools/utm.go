@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// A11 — the campaign builder, the inverse of Clean on the same rule table.
+// The campaign builder, the inverse of Clean on the same rule table.
 
 // UTMKeys are the five standard campaign parameters, in the order Google
 // documents them.

@@ -39,11 +39,11 @@ func cleanChrome() botcheck.Signals {
 		Vendor:           "Google Inc.",
 		AppVersion:       strings.TrimPrefix(chromeMacUA, "Mozilla/"),
 		AcceptLanguage:   "en-US,en;q=0.9",
-		// G06 server-observed headers — as real Chrome sends.
+		// server-observed headers — as real Chrome sends.
 		HTTPAccept:         "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
 		HTTPAcceptEncoding: "gzip, deflate, br, zstd",
 		WebGLRenderer:      "ANGLE (Apple, Apple M1, OpenGL 4.1)",
-		WebGLVendor:        "Google Inc. (Apple)", // Chrome's ANGLE vendor shim — same family as renderer → G07/G08 stay silent
+		WebGLVendor:        "Google Inc. (Apple)", // Chrome's ANGLE vendor shim — same family as renderer → the GPU checks stay silent
 		Plugins:            3,
 		ScreenW:            1920, ScreenH: 1080,
 		AvailW: 1920, AvailH: 1040,
@@ -73,10 +73,10 @@ func cleanChrome() botcheck.Signals {
 		CodecH264:       true,
 		CodecAAC:        true,
 		FontCount:       8,
-		// Quick-win signals (G01/G02/G05), all consistent w/ real Chrome 125.
+		// Quick-win signals, all consistent w/ real Chrome 125.
 		ProductSub: "20030107", // WebKit/Blink constant
 		Engine:     "blink",    // feature-detected engine matches Chrome UA
-		// G03: every extra context mirrors the main thread, as a real browser's do.
+		// every extra context mirrors the main thread, as a real browser's do.
 		SWUA:                chromeMacUA,
 		WorkerLanguages:     []string{"en-US", "en"},
 		IframeLanguages:     []string{"en-US", "en"},
@@ -88,11 +88,11 @@ func cleanChrome() botcheck.Signals {
 		IframePlatform:      "macOS",
 		SWPlatform:          "macOS",
 		WorkerWebGLRenderer: "ANGLE (Apple, Apple M1, OpenGL 4.1)",
-		// G04: a genuine browser passes all three (proxied is inverted: true = toString Proxy).
+		// a genuine browser passes all three (proxied is inverted: true = toString Proxy).
 		NativeDescriptorsOK:   true,
 		NativeCallNewOK:       true,
 		NativeToStringProxied: false,
-		// v3 batch (G09–G14, G17, G22, G23), all consistent with real desktop Chrome 125.
+		// v3 batch, all consistent with real desktop Chrome 125.
 		IframeWebdriver:       false,
 		IframeProxied:         false,
 		MaxTouchPoints:        0, // desktop: no touch screen
@@ -108,7 +108,7 @@ func cleanChrome() botcheck.Signals {
 		MimeTypes:             2,
 		OuterH:                900,
 		InnerH:                800,
-		// v4 env (G15/G21) as real desktop Chrome sends it; Chrome exposes no GPC property (nil = absent).
+		// v4 env as real desktop Chrome sends it; Chrome exposes no GPC property (nil = absent).
 		Env: botcheck.EnvInfo{
 			MatchMedia:     true,
 			DPR:            2,
@@ -524,7 +524,7 @@ func TestSecFetchMissingFlagsScriptedBrowserUA(t *testing.T) {
 	}
 }
 
-// G06: soft (proxies strip headers); fires only when a claimed browser omits what all browsers send.
+// soft (proxies strip headers); fires only when a claimed browser omits what all browsers send.
 func TestHeaderPresenceSignals(t *testing.T) {
 	browserNoEnc := cleanChrome()
 	browserNoEnc.HTTPAcceptEncoding = ""
@@ -813,7 +813,7 @@ func TestCurlAndHumanAreNotGoodBots(t *testing.T) {
 	}
 }
 
-// G37: an ipsum-only listing must clear the floor; a deliberate ban fires at any count.
+// an ipsum-only listing must clear the floor; a deliberate ban fires at any count.
 func TestIPBlocklistedRule(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -864,24 +864,24 @@ func TestIPBlocklistedSuppressedForVerifiedGoodBot(t *testing.T) {
 	}
 }
 
-// G01/G02/G05: each mutation fires one cross-check against the clean Chrome fixture.
+// each mutation fires one cross-check against the clean Chrome fixture.
 func TestQuickWinSignals(t *testing.T) {
 	cases := []struct {
 		name   string
 		mutate func(*botcheck.Signals)
 		id     string
 	}{
-		// G05: engine feature-detected Gecko while UA claims Chrome (Blink).
+		// engine feature-detected Gecko while UA claims Chrome (Blink).
 		{"engine vs UA", func(s *botcheck.Signals) { s.Engine = "gecko" }, "engine_ua_mismatch"},
-		// G01: UA says Chrome/125 but userAgentData's Chromium entry reports 120.
+		// UA says Chrome/125 but userAgentData's Chromium entry reports 120.
 		{"UA version vs userAgentData Chromium entry", func(s *botcheck.Signals) {
 			s.UAData.FullVersionList = []botcheck.BrandVersion{{Brand: "Chromium", Version: "120.0.0.0"}, {Brand: "Not.A/Brand", Version: "24"}}
 		}, "ua_chrome_version_mismatch"},
-		// G01 fallback: no Chromium entry, "Google Chrome" entry still disagrees.
+		// fallback: no Chromium entry, "Google Chrome" entry still disagrees.
 		{"version via Google Chrome entry", func(s *botcheck.Signals) {
 			s.UAData.FullVersionList = []botcheck.BrandVersion{{Brand: "Google Chrome", Version: "120.0.0.0"}, {Brand: "Not.A/Brand", Version: "24"}}
 		}, "ua_chrome_version_mismatch"},
-		// G02: productSub is Gecko's constant on a Chrome (WebKit/Blink) UA.
+		// productSub is Gecko's constant on a Chrome (WebKit/Blink) UA.
 		{"productSub wrong for engine", func(s *botcheck.Signals) { s.ProductSub = "20100101" }, "productsub_mismatch"},
 	}
 	for _, tc := range cases {
@@ -907,14 +907,14 @@ const (
 
 // v3RuleIDs must fire on crafted signals and stay silent on every real-browser fixture.
 var v3RuleIDs = []string{
-	"iframe_webdriver", "webdriver_sw", // hard (G11/G14)
+	"iframe_webdriver", "webdriver_sw", // hard
 	"iframe_proxy", "mobile_no_touch", "jsengine_ua_mismatch", "webrtc_ip_mismatch", // consistency
 	// soft
 	"cdp_sw_only", "navigator_proto_tamper", "chrome_runtime_tamper", "chrome_late_injection",
 	"image_broken", "plugins_mimetypes_incoherent", "zero_outer_height",
 }
 
-// v4RuleIDs (G15/G21) follow the same contract as v3RuleIDs.
+// v4RuleIDs follow the same contract as v3RuleIDs.
 var v4RuleIDs = []string{"matchmedia_missing", "netinfo_incoherent"}
 
 // mirrorUA sets the UA in every context plus appVersion, keeping the fixture consistent.
@@ -1064,7 +1064,7 @@ func TestRealBrowsersDoNotFalsePositive(t *testing.T) {
 	}
 }
 
-// ── G07/G08: WebGL GPU coherence ─────────────────────────────────────────────
+// ── WebGL GPU coherence ─────────────────────────────────────────────
 
 // UAs for the GPU/OS matrix (chromeMacUA, criosUA + friends defined above).
 const (
@@ -1101,7 +1101,7 @@ func gpuSignals(ua, vendor, renderer string) botcheck.Signals {
 	}
 }
 
-// G07: vendor and renderer share a driver; fires only when both parse to known, different families.
+// vendor and renderer share a driver; fires only when both parse to known, different families.
 func TestWebGLVendorMismatch(t *testing.T) {
 	fires := []struct{ name, vendor, renderer string }{
 		{"Apple vendor vs NVIDIA renderer", "Apple Inc.", angleNVRenderer},
@@ -1138,7 +1138,7 @@ func TestWebGLVendorMismatch(t *testing.T) {
 	}
 }
 
-// G03: each mutation makes one secondary context contradict the main thread, firing exactly its rule.
+// each mutation makes one secondary context contradict the main thread, firing exactly its rule.
 func TestCrossContextSignals(t *testing.T) {
 	const linuxChromeUA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
 	cases := []struct {
@@ -1176,7 +1176,7 @@ func TestCrossContextSignals(t *testing.T) {
 	}
 }
 
-// G04 rules fire on bad values, stay silent when clean, and Skip with no client fingerprint.
+// rules fire on bad values, stay silent when clean, and Skip with no client fingerprint.
 func TestDeepTamperSignals(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -1215,7 +1215,7 @@ func TestDeepTamperSignals(t *testing.T) {
 // A stale collector's missing keys bind false; read as tampering they'd cost a human 95 points.
 func TestDeepTamperSkipsStalePayload(t *testing.T) {
 	s := cleanChrome()
-	s.CollectorV = 0 // pre-G04 collector: none of the deep-tamper keys were sent
+	s.CollectorV = 0 // older collector: none of the deep-tamper keys were sent
 	s.NativeDescriptorsOK = false
 	s.NativeCallNewOK = false
 	s.NativeToStringProxied = true
@@ -1231,7 +1231,7 @@ func TestDeepTamperSkipsStalePayload(t *testing.T) {
 	}
 }
 
-// G08: only enumerated impossible GPU/OS pairs fire; odd-but-real ones (AMD on an Intel Mac,
+// only enumerated impossible GPU/OS pairs fire; odd-but-real ones (AMD on an Intel Mac,
 // Adreno on a Snapdragon Windows laptop) stay silent.
 func TestGPUOSMismatch(t *testing.T) {
 	fires := []struct{ name, ua, vendor, renderer string }{
@@ -1253,7 +1253,7 @@ func TestGPUOSMismatch(t *testing.T) {
 			if !check(t, r, "gpu_os_mismatch").Triggered {
 				t.Errorf("gpu_os_mismatch should fire for %s", tc.name)
 			}
-			// These pairs are internally consistent, so G07 stays silent: G08 alone catches the OS spoof.
+			// These pairs are internally consistent, so the vendor check stays silent: the OS check alone catches the OS spoof.
 			if check(t, r, "webgl_vendor_mismatch").Triggered {
 				t.Errorf("webgl_vendor_mismatch must not fire for the consistent pair in %s", tc.name)
 			}
@@ -1353,7 +1353,7 @@ func TestCrossContextAbsentDataNeverFires(t *testing.T) {
 	}
 }
 
-// G03 roadmap scenario (how Bright Data was caught): a macOS top frame over a Worker leaking Linux.
+// scenario (how Bright Data was caught): a macOS top frame over a Worker leaking Linux.
 func TestBrightDataStyleWorkerSpoof(t *testing.T) {
 	s := cleanChrome() // top frame claims macOS
 	s.NavWorkerUA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
@@ -1440,7 +1440,7 @@ func TestInternalsTamperDowngradedToSoft(t *testing.T) {
 	}
 }
 
-// ── v3 batch signals (G09–G14, G17, G22, G23 + Layer-1 backlog) ───────────────
+// ── v3 batch signals ───────────────
 
 // v3 rules, fires direction; guard directions are covered per rule below.
 func TestV3Signals(t *testing.T) {
@@ -1449,20 +1449,20 @@ func TestV3Signals(t *testing.T) {
 		mutate func(*botcheck.Signals)
 		id     string
 	}{
-		// G11: iframe's fresh realm leaks webdriver although top frame was patched clean.
+		// iframe's fresh realm leaks webdriver although top frame was patched clean.
 		{"iframe webdriver", func(s *botcheck.Signals) { s.IframeWebdriver = true }, "iframe_webdriver"},
 		{"iframe contentWindow proxied", func(s *botcheck.Signals) { s.IframeProxied = true }, "iframe_proxy"},
-		// G14: webdriver/CDP visible only in Service Worker context.
+		// webdriver/CDP visible only in Service Worker context.
 		{"service worker webdriver", func(s *botcheck.Signals) { s.SWWebdriver = true }, "webdriver_sw"},
 		{"CDP in service worker only", func(s *botcheck.Signals) { s.SWCDP = true }, "cdp_sw_only"},
-		// G17: Navigator.prototype accessor descriptor is wrong.
+		// Navigator.prototype accessor descriptor is wrong.
 		{"navigator prototype tamper", func(s *botcheck.Signals) { s.NavProtoDescriptorsOK = false }, "navigator_proto_tamper"},
-		// G22: chrome.runtime fails integrity / chrome object injected late.
+		// chrome.runtime fails integrity / chrome object injected late.
 		{"chrome runtime tamper", func(s *botcheck.Signals) { s.ChromeRuntimeOK = false }, "chrome_runtime_tamper"},
 		{"chrome late injection", func(s *botcheck.Signals) { s.ChromeLateInjection = true }, "chrome_late_injection"},
-		// G23: Error-stack engine (SpiderMonkey) disagrees with the Chrome UA (V8).
+		// Error-stack engine (SpiderMonkey) disagrees with the Chrome UA (V8).
 		{"JS engine vs UA", func(s *botcheck.Signals) { s.JSEngine = "spidermonkey" }, "jsengine_ua_mismatch"},
-		// G10 + Layer-1 backlog soft tells.
+		// + Layer-1 backlog soft tells.
 		{"broken image", func(s *botcheck.Signals) { s.ImageBroken = true }, "image_broken"},
 		{"plugins without mimeTypes", func(s *botcheck.Signals) { s.MimeTypes = 0 }, "plugins_mimetypes_incoherent"},
 		{"zero outerHeight", func(s *botcheck.Signals) { s.OuterH = 0 }, "zero_outer_height"},
@@ -1556,7 +1556,7 @@ func TestV3GateSkipsStalePayload(t *testing.T) {
 	}
 }
 
-// G12: no real phone reports 0 touch points; no reverse rule, as touch-screen Windows laptops exist.
+// no real phone reports 0 touch points; no reverse rule, as touch-screen Windows laptops exist.
 func TestMobileNoTouch(t *testing.T) {
 	// Positive: mobile UA w/ zero touch points, per OS.
 	for _, mk := range []func() botcheck.Signals{
@@ -1586,7 +1586,7 @@ func TestMobileNoTouch(t *testing.T) {
 	}
 }
 
-// G23: stack engine vs UA engine (blink→v8, gecko→spidermonkey, webkit→jsc, iOS included).
+// stack engine vs UA engine (blink→v8, gecko→spidermonkey, webkit→jsc, iOS included).
 func TestJSEngineUAMismatch(t *testing.T) {
 	fires := []struct{ name, ua, detected string }{
 		{"Chrome UA on SpiderMonkey", chromeMacUA, "spidermonkey"},
@@ -1626,7 +1626,7 @@ func TestJSEngineUAMismatch(t *testing.T) {
 	}
 }
 
-// G22 rules key on a Chrome UA, so a non-Chrome browser's chrome object never counts against it.
+// rules key on a Chrome UA, so a non-Chrome browser's chrome object never counts against it.
 func TestChromeRulesNeedAChromeUA(t *testing.T) {
 	s := realSafari()
 	s.ChromeRuntimeOK = false
@@ -1639,7 +1639,7 @@ func TestChromeRulesNeedAChromeUA(t *testing.T) {
 	}
 }
 
-// G09: a differing PUBLIC candidate pierces a VPN; private/CGNAT ones are normal NAT, and only the
+// a differing PUBLIC candidate pierces a VPN; private/CGNAT ones are normal NAT, and only the
 // egress's address family is compared (dual-stack stays silent).
 func TestWebRTCIPMismatch(t *testing.T) {
 	const (
@@ -1692,7 +1692,7 @@ func TestWebRTCIPMismatch(t *testing.T) {
 	}
 }
 
-// ── v4 batch signals (G15/G21) ───────────────────────────────────────────────
+// ── v4 batch signals ───────────────────────────────────────────────
 
 // v4 rules, fires direction; guard directions are covered per rule below.
 func TestV4Signals(t *testing.T) {
@@ -1701,9 +1701,9 @@ func TestV4Signals(t *testing.T) {
 		mutate func(*botcheck.Signals)
 		id     string
 	}{
-		// G15: browser UA from an environment with no window.matchMedia.
+		// browser UA from an environment with no window.matchMedia.
 		{"matchMedia missing", func(s *botcheck.Signals) { s.Env.MatchMedia = false }, "matchmedia_missing"},
-		// G21: connection's effectiveType claims faster than its own metrics.
+		// connection's effectiveType claims faster than its own metrics.
 		{"effectiveType faster than its own rtt", func(s *botcheck.Signals) { s.Env.Connection.RTT = 2000 }, "netinfo_incoherent"},
 		{"effectiveType faster than its own downlink", func(s *botcheck.Signals) { s.Env.Connection.Downlink = 0.3 }, "netinfo_incoherent"},
 	}

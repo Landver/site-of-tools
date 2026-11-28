@@ -57,9 +57,9 @@ via `echo.NewVirtualHostHandler(map[string]*echo.Echo{...})`; start via
   `title`, `description`, quoted `date: "YYYY-MM-DD"`, optional `draft: true`).
 - `tools/<tool>/`: one subdomain each — domain code, `handler.go`,
   `templates/`, `tests/`, `docs/` (markdown lives only there).
-- `tools/ciphertools/` builds **twice** (native + wasm in the browser): only
-  `handler.go` (`//go:build !js`) may import Echo/`platform`; the rest is pure
-  Go, no I/O. No silent server fallback when the engine fails.
+- `tools/ciphertools/` and `tools/mailtools/` build **twice** (native + wasm in
+  the browser): only `//go:build !js` files may import Echo/`platform`; the
+  wasm side is pure Go, no I/O. No silent server fallback when the engine fails.
 - `tools/mcptools/` (mcp.corpberry.com): adapters only, args → the same domain
   call → result; tool packages never import the SDK. Docs in its `docs/`.
 - No `internal/` or `cmd/`; keep a tool's code, templates and docs together.
@@ -76,12 +76,24 @@ engine) · `dev` (live reload) · `test` · `build` / `docker`.
 - Tailwind sees only **literal** class strings: never build class names in Go.
 - Alpine needs `defer`; re-init it on `htmx:afterSwap`.
 - Containers bind `0.0.0.0:8080`; nginx must `proxy_set_header Host $host;`.
-- `wasm_exec.js` must match the Go that built `cipher.wasm`; wasm vet only
-  `./tools/ciphertools ./tools/ciphertools/wasm`.
+- `wasm_exec.js` must match the Go that built the wasm engines; wasm vet only
+  the ciphertools and mailtools packages and their `wasm/` mains.
 - `{{else with}}` doesn't parse here: nest `if`/`with`.
 - New template func → `navBaseFuncs` + `main.go` navFuncs (+ a
   `ciphertools.FragmentTemplates` stub if a cipher template calls it).
 - Goldens: `UPDATE_GOLDEN=1` rewrites them; review the diff.
+
+## Keep it small (`platform/tests/size_test.go` enforces)
+
+- Before writing a helper, grep `platform/` and sibling tools; once two tools
+  need it, it lives in `platform`. Shared 429/sentence helpers are pinned by
+  name.
+- Docs describe the present: no history, changelogs, counts, versions, route
+  tables or file listings. A file named in a doc must exist.
+- Every Go package and docs folder has a byte budget in
+  `platform/tests/testdata/size_budget.txt`. Over budget → shrink first; a
+  raise needs a reason in the PR. `UPDATE_BUDGETS=1` rewrites all of them;
+  review the diff.
 
 ## Don't
 

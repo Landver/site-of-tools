@@ -14,7 +14,7 @@ import (
 	"github.com/Landver/site-of-tools/tools/linktools"
 )
 
-// The probe URL the research corpus was driven with (docs/reports/README.md): every pathology at once.
+// One probe URL with every pathology at once.
 const probe = "https://example.com/a/b/../c?cityIdList=95&subdistrictIds=6%2C7%2C8%2C9%2C10%2C11&currencyId=1&rooms=1%2C2&id=1&id=2&debug&q=a+b&x=%2520&bad=%zz&utm_source=test&t=YWJjK2RlZg%3D%3D#frag=1&access_token=abc"
 
 func parse(t *testing.T, raw string) *linktools.Inspection {

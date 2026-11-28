@@ -6,29 +6,10 @@ Practical, not exhaustive: change something → edit this doc.
 
 ## 1. Stack (pinned)
 
-No Node/npm in the toolchain: frontend JS is vendored, CSS comes from one
-prebuilt binary.
-
-| Layer | Choice | Version |
-|---|---|---|
-| Language | Go (no LTS: track the latest 2 series) | 1.26.x |
-| Web | Echo **v5** `github.com/labstack/echo/v5` | v5.3.x |
-| Templates | stdlib `html/template`, server-rendered | — |
-| Interactivity | htmx (only when plain HTML can't) + Alpine.js, self-hosted | 2.0.x / 3.15.x |
-| CSS | Tailwind **standalone CLI** | v4.3.x |
-| Live reload | air | v1.65.x |
-| GeoIP / proxy | `ip2location-go/v9`, `ip2proxy-go/v4` (v4 needed for PX12) | v9.8.x / v4.2.x |
-| Database | MongoDB `go.mongodb.org/mongo-driver/v2` (**/v2**) | v2.8.x |
-| MCP | `modelcontextprotocol/go-sdk` + `google/jsonschema-go` | v1.8.x / v0.4.x |
-| Tests | stdlib `testing` + `go-cmp` | v0.7.x |
-| Container | `gcr.io/distroless/static-debian12:nonroot` | — |
-
-**Echo v5, not v4:** v4 loses security support 2026-12-31 and most tutorials
-still show v4. v5: `func(c *echo.Context) error`; `Render(c, w, name, data)`;
-subdomains via `echo.NewVirtualHostHandler`; logging via `log/slog` +
-`middleware.RequestLogger`; start via `echo.StartConfig{...}.Start`.
-**go-cmp, not testify:** the stdlib runner is the right tool; go-cmp adds
-readable diffs.
+Go, Echo **v5**, `html/template`, htmx + Alpine (vendored), Tailwind standalone
+CLI, MongoDB driver v2, the MCP go-sdk, `testing` + `go-cmp`, distroless
+container. No Node/npm. Versions and the Echo v4→v5 differences live in
+[CLAUDE.md](../CLAUDE.md) ("Pinned versions", "Echo v5, not v4").
 
 ## 2. Topology
 
@@ -175,13 +156,8 @@ Cross-cutting engine files:
 
 ## 9. Testing
 
-- Black-box tests in `<pkg>/tests/`; a test that needs unexported internals sits
-  beside the code as `foo_test.go`.
-- `go test ./... -race` (`make test`); table-driven domain tests; handlers via
-  `httptest`; `go-cmp` for structs; small interfaces so tests inject fakes.
-- BIN- or Mongo-dependent tests skip when absent; goldens rewrite with
-  `UPDATE_GOLDEN=1`.
-- The tracked pre-push hook (`make hooks`) runs vet + tests and blocks red pushes.
+Rules in [CLAUDE.md](../CLAUDE.md) (golden rule 6). Size and duplicate-helper
+guards live in `platform/tests/size_test.go`.
 
 ## 10. Out of scope now (deliberately deferred)
 

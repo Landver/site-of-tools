@@ -1,128 +1,84 @@
-# Bot check — per-check reference
+# Bot check — per-check test evidence
 
-*(part of [testing index](../README.md), see [botcheck docs index](../../README.md))*
+How each rule in `scoring.go` was tested against real automation or a live
+instance, and what happened. What a rule checks lives in `report.go`
+(`ruleExplanations`); tier and weight live in `scoring.go`.
 
-One file per impl check (`tools/botcheck/scoring.go` `rules`, 69 total — counted via `why` expander on live result page, one per rendered check, not historic per-rule-ID reserved-slot count in `report.go`). Each file = single place for all re that check: **what it checks** (logic, mirrored from `report.go`), **origin & history** (which `G##` roadmap item shipped it, when, why, tried & rejected), **test status** (verified/evaded/fixed/untested vs real automation), **Go scorer coverage** (which unit tests exercise it). Elsewhere that used to carry per-check — `roadmap/*.md`, `changelog.md`, `findings/*.md`, `next-steps.md` — now points here, not restating; those keep only cross-cutting (competitor comparisons, cross-framework audits, items w/ no shipped check yet).
+Methods: **audit** = live run of Playwright, Selenium/chromedriver,
+`puppeteer-extra-plugin-stealth`, raw CDP and unpatched Puppeteer against
+local dev; **probe** = the harness's ua-mismatch-probe or
+fire-branch-probe script patching one native through the real collector;
+**curl** = hand-built request to `GET /` or `POST /check`; **corpus** = Go
+fixtures plus live-Mongo round-trips.
 
-One reserved rule ID, no active check yet: `system_color_headless` (see [go-test-suite.md](../../go-test-suite.md)); no file here til it lands.
-
-## Fixed via the 2026-07-19 audit (7)
-
-| Check | Tier | Weight |
+| Rule | How tested | Result |
 |---|---|---|
-| [`cdp_both`](cdp_both.md) | soft | 8 |
-| [`cdp_main_only`](cdp_main_only.md) | soft | 8 |
-| [`cdp_sw_only`](cdp_sw_only.md) | soft | 8 |
-| [`gpu_os_mismatch`](gpu_os_mismatch.md) | consistency | 25 |
-| [`software_renderer`](software_renderer.md) | hard | 40 |
-| [`tostring_proxy`](tostring_proxy.md) | hard | 45 |
-| [`webgl_vendor_mismatch`](webgl_vendor_mismatch.md) | consistency | 20 |
-
-## Verified against real automation — mixed result (4)
-
-| Check | Tier | Weight |
-|---|---|---|
-| [`bot_user_agent`](bot_user_agent.md) | hard | 60 |
-| [`framework_globals`](framework_globals.md) | hard | 60 |
-| [`iframe_webdriver`](iframe_webdriver.md) | hard | 60 |
-| [`webdriver`](webdriver.md) | hard | 60 |
-
-## Verified against real automation — fires correctly (45)
-
-41 closed in [2026-07-19 full-check sweep](../findings/2026-07-19-remaining-43-checks-sweep.md): mix of stock off-the-shelf automation (no override) & 2 new Puppeteer probe scripts under `automation-harness/` (`ua-mismatch-probe.mjs`, `fire-branch-probe.mjs`) constructing each rule's exact target condition thru real `botcheck.js` collector, not Go-side `Signals{}` literal.
-
-| Check | Tier | Weight |
-|---|---|---|
-| [`accept_encoding_missing`](accept_encoding_missing.md) | soft | 8 |
-| [`accept_language_missing`](accept_language_missing.md) | soft | 8 |
-| [`accept_nav_mismatch`](accept_nav_mismatch.md) | soft | 8 |
-| [`app_version_mismatch`](app_version_mismatch.md) | consistency | 15 |
-| [`canvas_blank`](canvas_blank.md) | soft | 8 |
-| [`canvas_unstable`](canvas_unstable.md) | consistency | 15 |
-| [`ch_brands_mismatch`](ch_brands_mismatch.md) | consistency | 20 |
-| [`ch_platform_mismatch`](ch_platform_mismatch.md) | consistency | 30 |
-| [`context_cores_mismatch`](context_cores_mismatch.md) | consistency | 20 |
-| [`context_language_mismatch`](context_language_mismatch.md) | consistency | 20 |
-| [`context_platform_mismatch`](context_platform_mismatch.md) | consistency | 25 |
-| [`context_ua_mismatch`](context_ua_mismatch.md) | consistency | 35 |
-| [`context_webgl_mismatch`](context_webgl_mismatch.md) | consistency | 20 |
-| [`default_geometry`](default_geometry.md) | soft | 8 |
-| [`embedded_runtime`](embedded_runtime.md) | consistency | 25 |
-| [`empty_languages`](empty_languages.md) | soft | 8 |
-| [`empty_plugins`](empty_plugins.md) | soft | 8 |
-| [`engine_ua_mismatch`](engine_ua_mismatch.md) | consistency | 30 |
-| [`fingerprint_reuse`](fingerprint_reuse.md) | consistency | 25 |
-| [`iframe_proxy`](iframe_proxy.md) | consistency | 30 |
-| [`image_broken`](image_broken.md) | soft | 8 |
-| [`implausible_hardware`](implausible_hardware.md) | soft | 8 |
-| [`impossible_window`](impossible_window.md) | soft | 8 |
-| [`jsengine_ua_mismatch`](jsengine_ua_mismatch.md) | consistency | 25 |
-| [`lang_mismatch`](lang_mismatch.md) | consistency | 15 |
-| [`language_primary_mismatch`](language_primary_mismatch.md) | consistency | 15 |
-| [`low_color_depth`](low_color_depth.md) | soft | 8 |
-| [`matchmedia_missing`](matchmedia_missing.md) | soft | 8 |
-| [`missing_proprietary_codecs`](missing_proprietary_codecs.md) | soft | 8 |
-| [`mobile_no_touch`](mobile_no_touch.md) | consistency | 20 |
-| [`native_tamper`](native_tamper.md) | hard | 45 |
-| [`netinfo_incoherent`](netinfo_incoherent.md) | soft | 8 |
-| [`no_chrome_object`](no_chrome_object.md) | soft | 8 |
-| [`no_fonts`](no_fonts.md) | soft | 8 |
-| [`permission_impossible`](permission_impossible.md) | consistency | 25 |
-| [`plugins_mimetypes_incoherent`](plugins_mimetypes_incoherent.md) | soft | 8 |
-| [`productsub_mismatch`](productsub_mismatch.md) | consistency | 20 |
-| [`screen_avail_impossible`](screen_avail_impossible.md) | soft | 8 |
-| [`sec_fetch_missing`](sec_fetch_missing.md) | soft | 8 |
-| [`tz_self_inconsistent`](tz_self_inconsistent.md) | consistency | 25 |
-| [`ua_chrome_version_mismatch`](ua_chrome_version_mismatch.md) | consistency | 25 |
-| [`ua_header_mismatch`](ua_header_mismatch.md) | consistency | 35 |
-| [`ua_os_mismatch`](ua_os_mismatch.md) | consistency | 30 |
-| [`vendor_mismatch`](vendor_mismatch.md) | consistency | 20 |
-| [`zero_outer_height`](zero_outer_height.md) | soft | 8 |
-
-## Evaded by stealth → downgraded to soft (2026-07-21) (5)
-
-All 5 built to catch `puppeteer-extra-plugin-stealth`, evaded by current stealth, & FP-prone vs privacy extensions — so moved consistency → soft (cluster-only), same as CDP-trap trio. *Detection* gap (sharpening ideas) stays open; *scoring-honesty* gap closed. See [downgrade finding](../findings/2026-07-21-internals-tamper-downgraded-to-soft.md).
-
-| Check | Tier | Weight |
-|---|---|---|
-| [`chrome_late_injection`](chrome_late_injection.md) | soft | 8 |
-| [`chrome_runtime_tamper`](chrome_runtime_tamper.md) | soft | 8 |
-| [`native_callnew_tamper`](native_callnew_tamper.md) | soft | 8 |
-| [`native_descriptor_tamper`](native_descriptor_tamper.md) | soft | 8 |
-| [`navigator_proto_tamper`](navigator_proto_tamper.md) | soft | 8 |
-
-## Confirmed structural blind spot (1)
-
-| Check | Tier | Weight |
-|---|---|---|
-| [`webdriver_sw`](webdriver_sw.md) | hard | 60 |
-
-## Investigated, closed as non-issue (2)
-
-| Check | Tier | Weight |
-|---|---|---|
-| [`tz_mismatch`](tz_mismatch.md) | consistency | 25 |
-| [`webrtc_ip_mismatch`](webrtc_ip_mismatch.md) | consistency | 25 |
-
-## Investigated — local dataset can't confirm (2)
-
-Rule logic = straight passthrough (already exercised by Go fixtures); this local IP2Proxy LITE PX12 snapshot classifies none of ~30 known datacenter/VPN/Tor IPs tried as proxy. See [finding](../findings/2026-07-19-remaining-43-checks-sweep.md).
-
-| Check | Tier | Weight |
-|---|---|---|
-| [`datacenter_ip`](datacenter_ip.md) | consistency | 30 |
-| [`proxy_ip`](proxy_ip.md) | consistency | 20 |
-
-## Server-side corpus rule — no browser-observable trigger (3)
-
-`ip_fingerprint_churn` (G43), `ip_blocklisted` (G37) & `ip_probed` all fire from Mongo corpus keyed on connecting IP, not anything browser emits, so real-automation testing doesn't apply as it does to client checks. Covered by Go domain fixtures & live-Mongo integration round-trips instead — see their files.
-
-| Check | Tier | Weight |
-|---|---|---|
-| [`ip_fingerprint_churn`](ip_fingerprint_churn.md) | soft | 8 |
-| [`ip_blocklisted`](ip_blocklisted.md) | consistency | 25 |
-| [`ip_probed`](ip_probed.md) | soft | 8 |
-
-## Not yet tested against real automation (0)
-
-Every client-observable check has at least one real-automation or constructed-fire-branch data point as of 2026-07-19 — see [full sweep finding](../findings/2026-07-19-remaining-43-checks-sweep.md). Section kept (empty) as place a newly-added, untested check lands.
+| `accept_encoding_missing` | curl, header present/absent, browser vs non-browser UA | Fires correctly |
+| `accept_language_missing` | curl, header present/absent, browser vs non-browser UA | Fires correctly |
+| `accept_nav_mismatch` | curl, `Accept: application/json` vs collector's `text/html` | Fires correctly (JSON callers trip it by design) |
+| `app_version_mismatch` | probe: override `navigator.appVersion` | Fires correctly |
+| `bot_user_agent` | audit | Fires on default `HeadlessChrome` UA (Playwright, Selenium, raw CDP). A client normalizing its UA evades it |
+| `canvas_blank` | probe: all-zero `getImageData` | Fires correctly; real canvas stays ok |
+| `canvas_unstable` | probe: `toDataURL` varies per call | Fires correctly; real canvas stays ok |
+| `cdp_both` | audit, plus in-app CDP browser | Never fired in six CDP-driven sessions: technique dead on current Chromium, kept at soft |
+| `cdp_main_only` | audit, plus in-app CDP browser | Never fired in six CDP-driven sessions: technique dead on current Chromium, kept at soft |
+| `cdp_sw_only` | audit, plus in-app CDP browser | Never fired in six CDP-driven sessions: technique dead on current Chromium, kept at soft |
+| `ch_brands_mismatch` | curl: `Sec-CH-UA` header vs different JSON brand | Fires correctly |
+| `ch_platform_mismatch` | curl: `Sec-CH-UA-Platform: Windows` vs JSON `macOS` | Fires correctly |
+| `chrome_late_injection` | audit (stealth) | Evaded by stealth: it fakes `chrome.runtime` in place, never late-injects |
+| `chrome_runtime_tamper` | audit (stealth); Chrome for Testing; consumer Chrome via extension | Evaded by stealth; a stricter version also flagged real Chrome for Testing, so reverted |
+| `context_cores_mismatch` | audit (stealth) | Caught stealth: Worker and SW leaked real core count |
+| `context_language_mismatch` | probe: main-thread-only language override | Fires correctly |
+| `context_platform_mismatch` | probe: main-thread-only platform override | Fires correctly |
+| `context_ua_mismatch` | audit (stealth) | Caught stealth: SW kept leaking `HeadlessChrome` UA |
+| `context_webgl_mismatch` | audit (stealth) | Caught stealth: Worker OffscreenCanvas leaked real GPU |
+| `datacenter_ip` | curl: ~30 datacenter/VPN/Tor IPs via spoofed `CF-Connecting-IP` | Unconfirmed: local IP2Proxy LITE flags none; rule is a passthrough covered by Go fixtures |
+| `default_geometry` | audit, stock Selenium/Puppeteer/raw CDP | Fires on stock headless 800×600 |
+| `embedded_runtime` | probe: Electron UA; in-app Electron browser | Fires correctly (75/100 on in-app browser, only deduction) |
+| `empty_languages` | probe: `navigator.languages = []` | Fires correctly |
+| `empty_plugins` | probe: `navigator.plugins = []` | Fires correctly |
+| `engine_ua_mismatch` | probe: Firefox UA on Blink | Fires correctly |
+| `fingerprint_reuse` | curl: same fingerprint from 6 spoofed IPs, live Mongo | Fires at exactly 5 distinct IPs, silent at 4; same-IP repeats don't count |
+| `framework_globals` | audit (Selenium) | Caught all 7 chromedriver `$cdc_` markers; no dedicated Go test |
+| `gpu_os_mismatch` | audit after `webglGPU()` collector fix | Fixed; not yet seen firing on real automation |
+| `iframe_proxy` | probe: `contentWindow` throws | Fires correctly; stealth leaves it alone |
+| `iframe_webdriver` | audit | Fires on Playwright/Selenium; evaded by stealth |
+| `image_broken` | probe: `naturalWidth` reads 0 | Fires correctly |
+| `implausible_hardware` | probe: `hardwareConcurrency = 999` | Fires correctly |
+| `impossible_window` | audit, stock headless Puppeteer | Fires on `outerHeight: 0` |
+| `ip_blocklisted` | corpus: floor, deliberate-source bypass, good-bot suppression, live-Mongo round-trips | No browser trigger; Go and live-Mongo tests pass |
+| `ip_fingerprint_churn` | corpus: floor, IP isolation, rolling window, handler wiring | No browser trigger; Go and live-Mongo tests pass |
+| `ip_probed` | corpus | No browser trigger; Go tests pass |
+| `jsengine_ua_mismatch` | probe: Firefox UA on V8 | Fires correctly |
+| `lang_mismatch` | probe: override `navigator.languages`, real `Accept-Language` | Fires correctly |
+| `language_primary_mismatch` | probe: override `navigator.language` only | Fires correctly |
+| `low_color_depth` | probe: `screen.colorDepth = 8` | Fires correctly |
+| `matchmedia_missing` | probe: delete `window.matchMedia` | Fires correctly |
+| `missing_proprietary_codecs` | probe: `canPlayType` rejects H.264/AAC | Fires correctly |
+| `mobile_no_touch` | probe: Android UA, desktop `maxTouchPoints: 0` | Fires correctly |
+| `native_callnew_tamper` | audit (stealth) | Evaded: stealth's `stripProxyFromErrors` rewrites trap stacks |
+| `native_descriptor_tamper` | audit (stealth) | Evaded: stealth's `replaceProperty` keeps original descriptors |
+| `native_tamper` | probe: crude non-Proxy `toString` replacement | Fires correctly |
+| `navigator_proto_tamper` | audit (stealth) | Evaded: stealth hides webdriver with a launch flag, no JS patch |
+| `netinfo_incoherent` | probe: 4g claim with slow-2g rtt/downlink | Fires correctly |
+| `no_chrome_object` | probe: `window.chrome = undefined` | Fires correctly |
+| `no_fonts` | probe: `measureText` matches baseline for every font | Fires correctly |
+| `permission_impossible` | audit (Playwright) | Fired on Playwright's default profile; not investigated further, no dedicated Go test |
+| `plugins_mimetypes_incoherent` | probe: empty `mimeTypes`, real `plugins` | Fires correctly |
+| `productsub_mismatch` | probe: `productSub` override and Firefox-UA scenario | Fires correctly |
+| `proxy_ip` | curl: ~30 VPN/hosting/Tor IPs via spoofed `CF-Connecting-IP` | Unconfirmed: local IP2Proxy LITE flags none; rule is a passthrough covered by Go fixtures |
+| `screen_avail_impossible` | probe: `screen.availWidth = 99999` | Fires correctly |
+| `sec_fetch_missing` | curl, `Sec-Fetch-Mode` present/absent, browser vs non-browser UA | Fires correctly |
+| `software_renderer` | audit after `webglGPU()` collector fix | Fires on Playwright's SwiftShader |
+| `tostring_proxy` | audit (stealth), `toString.call(null)` stack read | Fixed: matches V8's `[as apply]` alias frame; stealth 25 → 0, other frameworks unchanged |
+| `tz_mismatch` | human Chrome on production, with and without extension sandbox | No false positive on plain Chrome; sandbox egress caused the one hit |
+| `tz_self_inconsistent` | probe: override `getTimezoneOffset()` | Fires correctly |
+| `ua_chrome_version_mismatch` | curl: `Chrome/999` vs `uaData` Chromium 125 | Fires correctly |
+| `ua_header_mismatch` | probe: override `navigator.userAgent`, real header | Fires correctly |
+| `ua_os_mismatch` | curl: Windows UA vs `uaData.platform: macOS` | Fires correctly |
+| `vendor_mismatch` | probe: override `navigator.vendor` on Chrome UA | Fires correctly |
+| `webdriver` | audit | Fires on Playwright/Selenium; evaded by stealth, which cross-context checks catch |
+| `webdriver_sw` | audit (Playwright, Selenium, Puppeteer) | Blind spot: SW reads `false` under automation in Chromium; a clean read proves nothing |
+| `webgl_vendor_mismatch` | audit after `webglGPU()` collector fix | Fixed; not yet seen firing on real automation |
+| `webrtc_ip_mismatch` | human Chrome on production, with and without extension sandbox | No false positive on plain Chrome; sandbox egress caused the one hit |
+| `zero_outer_height` | probe; stock headless Puppeteer; real Chrome under extension | Fires correctly; one real false positive absorbed by the soft cluster |

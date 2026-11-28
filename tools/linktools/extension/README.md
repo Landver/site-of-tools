@@ -7,11 +7,9 @@ an extension this size needs no bundler.
 
 ## Install (developer mode)
 
-This is the intended distribution. See
-[`../docs/05-extension.md` §7](../docs/05-extension.md#7-publishing-a-decision-not-a-given)
-for why it is not on the Chrome Web Store: the headline feature needs an API key
-only the operator has, and the one published extension with that exact model
-(Shlink's) has 337 users after four years.
+This is the intended distribution. It is not on the Chrome Web Store: the
+headline feature needs an API key only the operator has, so a listing's main
+feature would not work for anyone who installed it.
 
 1. `chrome://extensions` → enable **Developer mode**
 2. **Load unpacked** → select this directory

@@ -143,7 +143,7 @@ func TestNilCorpusIsSafe(t *testing.T) {
 	}
 }
 
-// G43's ip_fingerprint_churn is soft (cluster-only), so it never docks the score on its own.
+// ip_fingerprint_churn is soft (cluster-only), so it never docks the score on its own.
 func TestFingerprintChurnRule(t *testing.T) {
 	// Fires at the 8-distinct-fingerprint floor.
 	s := cleanChrome()

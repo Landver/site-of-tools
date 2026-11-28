@@ -23,7 +23,7 @@ import (
 )
 
 // Both ops are Heavy and every cost parameter is capped, on verify too, where the
-// pasted string sets them: slow on purpose, they are the cheapest way to burn the CPU (docs/03).
+// pasted string sets them: slow on purpose, they are the cheapest way to burn the CPU.
 
 func init() {
 	register(Op{Name: "password-hash", Path: "/password/hash", Page: "password", Fragment: "cipher/password-hashed", Heavy: true, Run: runPasswordHash,

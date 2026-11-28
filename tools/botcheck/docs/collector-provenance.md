@@ -1,28 +1,23 @@
-# Bot check — collector provenance (vendored by hand, no npm)
+# Bot check — collector provenance
 
 *(part of the [botcheck docs index](README.md))*
 
-Per golden rule #3, **no npm & no `node_modules`** in shipped product —
-collector vendored by hand into `shared/static/js/botcheck.js`, same way
-`htmx.min.js` & `alpine.min.js` are. We read following for technique & port
-specific probes; do **not** add them as dependencies or build step:
+Per golden rule #3 there is no npm in the shipped product: the collector is
+hand-vendored into `shared/static/js/botcheck.js`, like htmx and Alpine. We
+read these projects for technique and port specific probes; never add them as
+dependencies or a build step.
 
 | Project | License | What we take |
 |---|---|---|
 | **BotD** | MIT | Self-contained OSS bot detector — the collector base |
 | **CreepJS** | MIT (client only) | Lie/tamper detection + cross-context recompute probes (name kept off anything public — trademarked) |
-| **fp-collect / fp-scanner** | MIT | Collection checklist + per-test consistency verdicts (reference for our `Check` rows) |
-| **FingerprintJS (OSS)** | MIT | Canvas/WebGL/audio/font collection |
-| **MixVisit `@mix-visit/lite`** | MIT | Engine-vs-UA consistency reference (the engine behind iphey.com) + WebRTC leak |
+| **fp-collect / fp-scanner** | MIT | Collection checklist + per-test consistency verdicts |
+| **FingerprintJS (OSS)** | MIT | Canvas/WebGL/font collection |
+| **MixVisit `@mix-visit/lite`** | MIT | Engine-vs-UA consistency + WebRTC leak |
 
-Collection-surface references (uniqueness tools, not bot detectors — we don't
-copy their scoring): **AmIUnique** & **EFF Cover Your Tracks** (latter AGPLv3,
-so read-only, never vendored). Server scorer is our own — none of these ship one
-we'd want.
+AmIUnique and EFF Cover Your Tracks are collection-surface references only
+(uniqueness tools, not detectors; Cover Your Tracks is AGPLv3, so read-only).
+The server scorer is our own.
 
-> **Note:** [`/automation-harness/`](../../../automation-harness) is separate — a
-> gitignored, npm-based *test* harness (not shipped, not committed) driving real
-> automation frameworks against live tool to check detection actually works. See
-> [testing/README.md](testing/README.md). Deliberate, scoped exception to "no
-> npm" rule for disposable local verification tooling, not contradiction of
-> this page.
+The npm-based automation harness is a separate, gitignored test tool, not
+part of the product; see [testing/README.md](testing/README.md).

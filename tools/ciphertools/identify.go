@@ -17,7 +17,8 @@ import (
 	"unicode/utf8"
 )
 
-// Recognisers add scored readings; the answer is the ranked list, never one verdict (docs/03-correctness-traps.md).
+// Recognisers add scored readings; the answer is the ranked list, never one verdict:
+// 32 hex characters may be MD5, NTLM, MD4 or LM.
 
 func init() {
 	register(Op{Name: "identify", Path: "/identify", Page: "identify", Fragment: "cipher/identify-result",

@@ -63,7 +63,7 @@ var (
 
 // EgressGuard checks in Dialer.Control, on the literal address after resolution, so DNS rebinding has no
 // window. Control fires only on a real dial, so its transport must set DisableKeepAlives or a pooled
-// connection answers a second, unchecked host (tools/linktools/docs/06-security-and-abuse.md §2).
+// connection answers a second, unchecked host.
 type EgressGuard struct {
 	ports map[string]bool
 	// denyHosts: our own vhosts and the DB host resolve to public addresses, so they are refused by name.

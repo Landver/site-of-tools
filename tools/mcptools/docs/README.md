@@ -3,8 +3,8 @@
 `tools/mcptools` serves the site's tools to AI agents over the Model Context
 Protocol: a third transport over the same domain calls as the pages and the
 JSON API ([ARCHITECTURE §4](../../../docs/ARCHITECTURE.md#4-request-layering-the-core-pattern--read-this)).
-Stateless Streamable HTTP with JSON responses, spec 2026-07-28 plus older
-clients, official `go-sdk` v1.8.0. Public tools need no account or key.
+Stateless Streamable HTTP with JSON responses, official `go-sdk`. Public
+tools need no account or key.
 
 | Doc | Holds |
 |---|---|
@@ -14,12 +14,12 @@ clients, official `go-sdk` v1.8.0. Public tools need no account or key.
 
 ## Endpoints
 
-| Path on `https://mcp.corpberry.com` | Serves |
-|---|---|
-| `/` | landing page: endpoints, per-client setup, every tool; the same catalog as JSON for non-browsers |
-| `/mcp` | every public tool, for clients with tool search (Claude Code) |
-| `/mcp/ip` · `/mcp/dns` · `/mcp/link` · `/mcp/cipher` · `/mcp/botcheck` · `/mcp/mail` · `/mcp/site` | one toolset each, for every other client |
-| `/mcp/owner` | the owner's 3 short-link tools, behind `MCP_OWNER_KEY`; never advertised |
+On `https://mcp.corpberry.com` (`Register`, `toolsets` in `registry.go`):
+`/` is the landing page (setup per client, every tool; the same catalog as
+JSON for non-browsers); `/mcp` serves every public tool, for clients with tool
+search; `/mcp/<toolset>` serves one toolset, for every other client;
+`/mcp/owner` serves the owner's short-link tools behind `MCP_OWNER_KEY` and is
+never advertised.
 
 A browser `GET` on a public endpoint gets the landing page. Tool lists are
 fixed per process: a dependency off at boot (IP databases, Mongo, the RDAP and
@@ -31,11 +31,6 @@ CT URLs, the owner key) removes its tools, and a toolset left with none is a 404
 validates arguments, fills defaults) → `middleware.go`, per message → adapter
 (`dns.go`) → the call and `dnstools.Limits` `GET dns.corpberry.com/` uses.
 Each step's rules are in [02](02-security-and-ops.md).
-
-Files: `handler.go` (`Register`, `Deps`, gate, landing page),
-`server.go` (one `*mcp.Server` per endpoint, boot checks), `middleware.go`,
-`registry.go` (`toolSpec`, deadlines, `toolsets`, `Coverage`), `schema.go`
-(input schemas), `sanitize.go`, and one adapter per toolset (`ip.go` … `owner.go`).
 
 ## Decisions
 
@@ -76,7 +71,7 @@ Files: `handler.go` (`Register`, `Deps`, gate, landing page),
 2. **Origin allowlist**: once the `mcp: foreign Origin` log lines show what
    hosted clients send, allow those and answer 403 to every other foreign
    `Origin`, as the spec requires ([why it waits](02-security-and-ops.md#gate)).
-3. **MCP Registry listing** (still preview): a `server.json` named
+3. **MCP Registry listing** (still preview): a server.json named
    `com.corpberry/tools` with one `streamable-http` remote per public
    endpoint, the name proved by a TXT record on corpberry.com
    (`v=MCPv1; k=ed25519; p=<pubkey>`, then `mcp-publisher login dns`)
@@ -88,7 +83,7 @@ Files: `handler.go` (`Register`, `Deps`, gate, landing page),
 
 1. Move whatever its REST handler does beyond HTTP into the tool package, so
    both doors call one exported function.
-2. In `<toolset>.go`, an args struct (`json` tag = argument name, `jsonschema`
+2. In the toolset's adapter file, an args struct (`json` tag = argument name, `jsonschema`
    tag = description only, a pointer where absent ≠ empty) and a `toolSpec`:
    name `<toolset>_<task>`; title; a 3–5 sentence description (what, when a
    sibling fits better, an example; ending in `thirdParty` when the result

@@ -116,7 +116,7 @@ func (h *handler) check(c *echo.Context) error {
 	connNet := h.addServerSignals(c, &sig)
 	h.addCorpusSignals(c.Request().Context(), &sig, c.RealIP())
 	report := Evaluate(sig)
-	report.ClientPayload = &sig // G54: echo raw fingerprint for dump + JSON API
+	report.ClientPayload = &sig // echo raw fingerprint for dump + JSON API
 
 	if platform.WantsJSON(c) {
 		return c.JSON(http.StatusOK, report)

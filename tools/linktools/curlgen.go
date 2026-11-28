@@ -13,7 +13,7 @@ type Header struct {
 	Value string `json:"value"`
 }
 
-// CurlOptions shapes the generated command (A19, docs/01-feature-inventory.md).
+// CurlOptions shapes the generated command.
 type CurlOptions struct {
 	Persona         string `json:"persona"`          // a trace.go persona key; empty sends curl's own UA
 	Method          string `json:"method"`           // empty or GET emits no -X
