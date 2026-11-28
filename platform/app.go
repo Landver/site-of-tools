@@ -28,7 +28,10 @@ func NewApp(r *Renderer, staticFS fs.FS, dev bool, reqlog *RequestLog) *echo.Ech
 	e.Use(negotiationHeaders())
 	// The ~13 MB cipher engine gzips itself once (tools/ciphertools); per response it costs ~0.25 s of CPU.
 	e.Use(middleware.GzipWithConfig(middleware.GzipConfig{
-		Skipper: func(c *echo.Context) bool { return c.Request().URL.Path == "/static/wasm/cipher.wasm" },
+		Skipper: func(c *echo.Context) bool {
+			p := c.Request().URL.Path
+			return p == "/static/wasm/cipher.wasm" || IsBulkPath(p)
+		},
 	}))
 
 	if dev {
@@ -58,6 +61,10 @@ func SubFS(embedded fs.FS, sub, devDir string, dev bool) fs.FS {
 	}
 	return s
 }
+
+// IsBulkPath marks raw byte transfers (the speed test's /__down, /__up): sent as written, never gzipped,
+// outside ClientLimit, and logged only when they fail, since one test makes ~100 of them.
+func IsBulkPath(path string) bool { return strings.HasPrefix(path, "/__") }
 
 // cfIPExtractor trusts CF-Connecting-IP without a peer check because the app is reachable only through
 // nginx behind Cloudflare (DEPLOYMENT.md §4), so no client can forge it; X-Forwarded-For is peer-checked.
@@ -91,6 +98,9 @@ func requestLogger(reqlog *RequestLog, dev bool) echo.MiddlewareFunc {
 		LogResponseSize:  true,
 		HandleError:      true, // forward errors to global handler for right status
 		LogValuesFunc: func(c *echo.Context, v middleware.RequestLoggerValues) error {
+			if IsBulkPath(c.Request().URL.Path) && v.Status < http.StatusBadRequest && v.Error == nil {
+				return nil
+			}
 			level, msg := slog.LevelInfo, "REQUEST"
 			// Redact for both sinks: the slog line lands on the host's disk via Docker with no TTL.
 			uri := RedactURI(v.URI)

@@ -143,6 +143,7 @@ func excluded(reason string) Decision { return Decision{Reason: reason} }
 const (
 	get, post, del = http.MethodGet, http.MethodPost, http.MethodDelete
 	engineShell    = "A page shell for the in-browser engine; the op it posts to is a tool."
+	speedLink      = "A speed test measures the caller's own link; run by an agent's server it says nothing about the user's."
 	arcStructure   = "Reads ARC header structure without verifying a signature, which a model reads from the headers as well."
 )
 
@@ -160,6 +161,10 @@ var coverage = map[Route]Decision{
 	{"botcheck", get, "/"}:               served("botcheck_score"),
 	{"botcheck", post, "/check"}:         served("botcheck_score"),
 	{"botcheck", get, "/botcheck-sw.js"}: excluded("The in-browser collector's service worker; botcheck_score scores what a collector produced."),
+
+	{"speed", get, "/"}:       excluded(speedLink),
+	{"speed", get, "/__down"}: excluded(speedLink),
+	{"speed", post, "/__up"}:  excluded(speedLink),
 
 	{"dns", get, "/"}:            served("dns_lookup"),
 	{"dns", get, "/consistency"}: served("dns_consistency"),

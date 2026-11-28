@@ -264,6 +264,25 @@ var defaultCatalog = []ToolSection{
 		},
 	},
 	{
+		ID:        "speed",
+		Name:      "Speed Test",
+		Subdomain: "speed",
+		Tools: []ToolItem{
+			{
+				Key:       "speed",
+				Name:      "Speed & Bufferbloat Test",
+				Path:      "/",
+				Subdomain: "speed",
+				ShortDesc: "Download, upload, idle and loaded latency, jitter",
+				Badges:    []string{"Speed", "Bufferbloat"},
+				Tech: []string{
+					"Download / Upload (Mbps)", "90th Percentile Throughput", "Idle Latency", "Loaded Latency",
+					"Bufferbloat Grade", "Jitter", "Streaming / Gaming / Video Call Verdicts", "Cloudflare Speedtest Engine",
+				},
+			},
+		},
+	},
+	{
 		ID:        "dns",
 		Name:      "DNS Tools",
 		Subdomain: "dns",

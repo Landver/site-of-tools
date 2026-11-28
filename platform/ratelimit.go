@@ -53,13 +53,14 @@ func RateLimit(l Limiter, skip func(*echo.Context) bool, deny func(*echo.Context
 	})
 }
 
-// ClientLimit is one per-client budget across every subdomain (statics free). Probe paths spend only a far
-// smaller one of their own, so a scan is slowed without costing its NAT neighbours their pages.
+// ClientLimit is one per-client budget across every subdomain; statics are free and bulk transfers carry
+// their own limits. Probe paths spend only a far smaller one of their own, so a scan is slowed without
+// costing its NAT neighbours their pages.
 func ClientLimit(site, probe Limiter) []echo.MiddlewareFunc {
 	return []echo.MiddlewareFunc{
 		RateLimit(site, func(c *echo.Context) bool {
 			p := c.Request().URL.Path
-			return strings.HasPrefix(p, "/static/") || isProbePath(p)
+			return strings.HasPrefix(p, "/static/") || IsBulkPath(p) || isProbePath(p)
 		}, tooMany),
 		RateLimit(probe, func(c *echo.Context) bool { return !isProbePath(c.Request().URL.Path) }, tooMany),
 	}

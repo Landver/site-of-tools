@@ -21,6 +21,7 @@ import (
 	"github.com/Landver/site-of-tools/tools/linktools"
 	"github.com/Landver/site-of-tools/tools/mailtools"
 	"github.com/Landver/site-of-tools/tools/mcptools"
+	"github.com/Landver/site-of-tools/tools/speedtest"
 )
 
 // TestEveryRouteAndTemplateInAllApps verifies that EVERY route across EVERY subdomain
@@ -50,10 +51,11 @@ func TestEveryRouteAndTemplateInAllApps(t *testing.T) {
 		platform.TemplateSource{Embed: ciphertools.Templates, DevDir: "tools/ciphertools/templates"},
 		platform.TemplateSource{Embed: mailtools.Templates, DevDir: "tools/mailtools/templates"},
 		platform.TemplateSource{Embed: mcptools.Templates, DevDir: "tools/mcptools/templates"},
+		platform.TemplateSource{Embed: speedtest.Templates, DevDir: "tools/speedtest/templates"},
 	)
 
 	apps := map[string]*echo.Echo{}
-	for _, sub := range []string{"", "ip", "botcheck", "dns", "link", "cipher", "mail", "mcp"} {
+	for _, sub := range []string{"", "ip", "botcheck", "dns", "link", "cipher", "mail", "mcp", "speed"} {
 		apps[sub] = platform.NewApp(renderer, fstest.MapFS{}, false, nil)
 	}
 
@@ -103,6 +105,8 @@ func TestEveryRouteAndTemplateInAllApps(t *testing.T) {
 		ToolURL: cfg.URL,
 	}, cfg.URL("mcp"))
 
+	speedtest.Register(apps["speed"], geo, nil)
+
 	// SEO routes
 	platform.RegisterSEO(apps["ip"], cfg.URL("ip"), iptools.SitemapPages)
 	platform.RegisterSEO(apps["botcheck"], cfg.URL("botcheck"), botcheck.SitemapPages)
@@ -111,6 +115,7 @@ func TestEveryRouteAndTemplateInAllApps(t *testing.T) {
 	platform.RegisterSEO(apps["cipher"], cfg.URL("cipher"), ciphertools.SitemapPages)
 	platform.RegisterSEO(apps["mail"], cfg.URL("mail"), mailtools.SitemapPages)
 	platform.RegisterSEO(apps["mcp"], cfg.URL("mcp"), mcptools.SitemapPages)
+	platform.RegisterSEO(apps["speed"], cfg.URL("speed"), speedtest.SitemapPages)
 
 	// Explicit list of all primary routes to audit
 	routesToAudit := []struct {
@@ -195,6 +200,11 @@ func TestEveryRouteAndTemplateInAllApps(t *testing.T) {
 		{"mcp", "/"},
 		{"mcp", "/sitemap.xml"},
 		{"mcp", "/robots.txt"},
+
+		// Speed
+		{"speed", "/"},
+		{"speed", "/sitemap.xml"},
+		{"speed", "/robots.txt"},
 	}
 
 	// Also audit EVERY tool path from catalog

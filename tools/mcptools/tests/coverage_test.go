@@ -17,6 +17,7 @@ import (
 	"github.com/Landver/site-of-tools/tools/linktools"
 	"github.com/Landver/site-of-tools/tools/mailtools"
 	"github.com/Landver/site-of-tools/tools/mcptools"
+	"github.com/Landver/site-of-tools/tools/speedtest"
 )
 
 // restRoutes is every subdomain's routes, Registered offline, minus shared infrastructure.
@@ -43,6 +44,8 @@ func restRoutes(t *testing.T) map[mcptools.Route]bool {
 	ciphertools.Register(apps["cipher"], cfg.URL("cipher"), fstest.MapFS{}, nil)
 	apps["mail"] = app()
 	mailtools.Register(apps["mail"], cfg.URL("mail"), nil, nil)
+	apps["speed"] = app()
+	speedtest.Register(apps["speed"], nil, nil)
 
 	routes := map[mcptools.Route]bool{}
 	for host, e := range apps {
