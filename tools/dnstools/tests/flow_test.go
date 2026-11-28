@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/Landver/site-of-tools/platform"
 )
 
 // Bare pages don't count against the rate limit.
@@ -19,8 +21,8 @@ func TestBarePagesAreNotRateLimited(t *testing.T) {
 	}
 }
 
-// The full-page 429 keeps the nav and links the refused request.
-func TestRateLimitedPageOffersTheSameRequest(t *testing.T) {
+// A full-page 429 is the shared alert, the same on every tool.
+func TestRateLimitedPageIsTheSharedAlert(t *testing.T) {
 	t.Parallel()
 	e := newApp(t, &fakeLooker{set: sampleSet()}, nil)
 
@@ -28,11 +30,8 @@ func TestRateLimitedPageOffersTheSameRequest(t *testing.T) {
 	if rec == nil {
 		t.Fatal("never hit the limit")
 	}
-	body := rec.Body.String()
-	for _, want := range []string{`id="dns-nav"`, `href="/trace?name=example.com"`, "Try again"} {
-		if !strings.Contains(body, want) {
-			t.Errorf("429 page is missing %q", want)
-		}
+	if body := rec.Body.String(); !strings.Contains(body, `class="alert-error"`) || !strings.Contains(body, platform.LimitedMessage) {
+		t.Errorf("429 page = %q, want the shared alert", body)
 	}
 }
 

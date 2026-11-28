@@ -49,7 +49,7 @@ func TestScoringRoutesShareOneBudget(t *testing.T) {
 	}
 	page := post(b, "/check", `{}`, asPage)
 	if page.Code != http.StatusTooManyRequests || !strings.Contains(page.Body.String(), "alert-error") ||
-		!strings.Contains(page.Body.String(), "Too many checks") {
+		!strings.Contains(page.Body.String(), platform.LimitedMessage) {
 		t.Errorf("page's POST past the budget = %d, want the 429 error fragment:\n%s", page.Code, page.Body)
 	}
 }

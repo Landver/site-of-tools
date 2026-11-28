@@ -50,9 +50,9 @@ func TestEveryRouteIsRateLimited(t *testing.T) {
 		want   string // in the 429 body
 	}{
 		{"/?ip=8.8.8.8", 10, map[string]string{"Accept": "application/json"}, `"error":"Too many requests`},
-		{"/?ip=8.8.8.8", 10, map[string]string{"Accept": "text/html"}, "<html"},
+		{"/?ip=8.8.8.8", 10, map[string]string{"Accept": "text/html"}, `class="alert-error`},
 		{"/?ip=8.8.8.8", 10, map[string]string{"HX-Request": "true"}, `class="alert-error`},
-		{"/cidr?cidr=10.0.0.0/8", 50, map[string]string{"Accept": "text/html"}, "Subnet calculator"},
+		{"/cidr?cidr=10.0.0.0/8", 50, map[string]string{"Accept": "text/html"}, `class="alert-error`},
 	}
 	for _, tc := range cases {
 		rec := spend(t, limitsApp(nil), tc.target, tc.burst, tc.hdr)

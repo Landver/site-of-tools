@@ -1,7 +1,7 @@
 # <path> <max bytes>: production Go per package, Markdown per docs folder.
 . 15360
 docs 17408
-platform 68608
+platform 69632
 platform/goldentest 4096
 shared 3072
 site 17408
@@ -10,11 +10,11 @@ tools/botcheck/docs 44032
 tools/ciphertools 275456
 tools/ciphertools/docs 9216
 tools/ciphertools/wasm 4096
-tools/dnstools 140288
+tools/dnstools 139264
 tools/dnstools/docs 12288
-tools/iptools 58368
+tools/iptools 57344
 tools/iptools/docs 7168
-tools/linktools 271360
+tools/linktools 270336
 tools/linktools/docs 12288
 tools/mailtools 106496
 tools/mailtools/docs 5120

@@ -50,14 +50,14 @@ func Register(e *echo.Echo, base string, svc *Service, lim *Limits) {
 	}
 	h := &handler{base: base, svc: svc, lim: lim}
 
-	pure := platform.RateLimit(lim.Pure, nil, limited)
+	pure := platform.RateLimit(lim.Pure, nil, platform.TooMany)
 	// An audit spends the heavy budget only when the route has an input to run on.
 	audit := func(keys []string) []echo.MiddlewareFunc {
 		empty := func(c *echo.Context) bool { return formOrQuery(c, keys...) == "" }
-		return []echo.MiddlewareFunc{platform.RateLimit(lim.Heavy, empty, limited), capped(lim.HeavyCap, empty)}
+		return []echo.MiddlewareFunc{platform.RateLimit(lim.Heavy, empty, platform.TooMany), capped(lim.HeavyCap, empty)}
 	}
 	health, blacklist := audit(healthKeys), audit(blacklistKeys)
-	parse := []echo.MiddlewareFunc{platform.RateLimit(lim.Heavy, nil, limited), capped(lim.HeavyCap, nil)}
+	parse := []echo.MiddlewareFunc{platform.RateLimit(lim.Heavy, nil, platform.TooMany), capped(lim.HeavyCap, nil)}
 
 	e.GET("/", h.health, health...)
 	e.GET("/health", h.health, health...)
@@ -315,10 +315,6 @@ func readInputOrFile(c *echo.Context, fileKey, formKey string, limit int64) (io.
 func (h *handler) badRequest(c *echo.Context, vm map[string]any, err error, tmpl string) error {
 	vm["Error"] = err.Error()
 	return platform.Reply(c, http.StatusBadRequest, map[string]string{"error": err.Error()}, vm, tmpl, "mail/error")
-}
-
-func limited(c *echo.Context) error {
-	return c.String(http.StatusTooManyRequests, "Rate limit exceeded. Please wait a moment.")
 }
 
 // capped holds a slot while the route runs and answers 503 when none is free; skip lets a bare page view through.
