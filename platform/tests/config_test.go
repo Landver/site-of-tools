@@ -68,3 +68,13 @@ func TestLoadMCPOwnerKey(t *testing.T) {
 		}
 	}
 }
+
+// TestLoadSpeedDailyGB: 0 is a real setting (transfers off), so only junk falls back to the default.
+func TestLoadSpeedDailyGB(t *testing.T) {
+	for env, want := range map[string]int64{"": 150, "0": 0, "40": 40, "-1": 150, "lots": 150} {
+		t.Setenv("SPEEDTEST_DAILY_GB", env)
+		if got := platform.Load().SpeedDailyGB; got != want {
+			t.Errorf("SPEEDTEST_DAILY_GB=%q: got %d, want %d", env, got, want)
+		}
+	}
+}

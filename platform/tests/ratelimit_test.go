@@ -160,9 +160,13 @@ func TestClientLimit(t *testing.T) {
 		e.ServeHTTP(rec, req)
 		return rec.Code
 	}
+	e.GET("/__down", func(c *echo.Context) error { return c.NoContent(http.StatusOK) })
 	for i := range 6 {
 		if code := get("/static/x.css"); code != http.StatusOK {
 			t.Fatalf("static #%d = %d, want 200: statics are free", i+1, code)
+		}
+		if code := get("/__down"); code != http.StatusOK {
+			t.Fatalf("bulk #%d = %d, want 200: bulk transfers carry their own limits", i+1, code)
 		}
 	}
 	got := []int{get("/.env"), get("/.git/config"), get("/.env")}

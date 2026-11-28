@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -45,6 +46,9 @@ type Config struct {
 
 	// EgressDenyAddrs: the host's public IPs, invisible to net.InterfaceAddrs in a container.
 	EgressDenyAddrs []string
+
+	// SpeedDailyGB caps the speed test's traffic per UTC day; 0 turns its transfers off.
+	SpeedDailyGB int64
 }
 
 // Load reads config from env (after loading .env if present).
@@ -68,6 +72,7 @@ func Load() Config {
 		MongoDatabase:   getenv("MONGODB_DATABASE", DefaultMongoDatabase),
 		EgressDenyAddrs: splitList(os.Getenv("EGRESS_DENY_ADDRS")),
 		MCPOwnerKey:     os.Getenv("MCP_OWNER_KEY"),
+		SpeedDailyGB:    getint("SPEEDTEST_DAILY_GB", 150),
 	}
 }
 
@@ -110,6 +115,15 @@ func portOf(addr string) string {
 		return addr[i:]
 	}
 	return ""
+}
+
+// getint falls back to def when k is unset or not a non-negative integer.
+func getint(k string, def int64) int64 {
+	n, err := strconv.ParseInt(os.Getenv(k), 10, 64)
+	if err != nil || n < 0 {
+		return def
+	}
+	return n
 }
 
 func getenv(k, def string) string {
