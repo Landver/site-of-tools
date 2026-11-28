@@ -34,3 +34,21 @@ func TestClip(t *testing.T) {
 		}
 	}
 }
+
+func TestSentence(t *testing.T) {
+	for in, want := range map[string]string{
+		"":                           "",
+		"  ":                         "",
+		"no such host":               "No such host.",
+		"Already a sentence.":        "Already a sentence.",
+		"why?":                       "Why?",
+		"stop!":                      "Stop!",
+		"curl needs a URL":           "curl needs a URL.",
+		"  éclair is not a domain  ": "Éclair is not a domain.",
+		"404 not found":              "404 not found.",
+	} {
+		if got := platform.Sentence(in); got != want {
+			t.Errorf("Sentence(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

@@ -27,7 +27,7 @@ func Register(e *echo.Echo, geo iptools.Looker, lim *Limits) {
 	}
 	h := &handler{geo: geo, lim: lim}
 	e.GET("/", h.index)
-	transfer := platform.RateLimit(lim.Transfer, nil, limited)
+	transfer := platform.RateLimit(lim.Transfer, nil, platform.TooMany)
 	e.GET("/__down", h.down, sameOrigin, transfer)
 	e.POST("/__up", h.up, sameOrigin, transfer)
 }
@@ -139,11 +139,6 @@ func sameOrigin(next echo.HandlerFunc) echo.HandlerFunc {
 		}
 		return fail(c, http.StatusForbidden, "The speed test endpoints serve only speed.corpberry.com.")
 	}
-}
-
-func limited(c *echo.Context) error {
-	c.Response().Header().Set("Retry-After", "2")
-	return fail(c, http.StatusTooManyRequests, platform.LimitedMessage)
 }
 
 func fail(c *echo.Context, code int, msg string) error {

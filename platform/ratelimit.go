@@ -61,13 +61,13 @@ func ClientLimit(site, probe Limiter) []echo.MiddlewareFunc {
 		RateLimit(site, func(c *echo.Context) bool {
 			p := c.Request().URL.Path
 			return strings.HasPrefix(p, "/static/") || IsBulkPath(p) || isProbePath(p)
-		}, tooMany),
-		RateLimit(probe, func(c *echo.Context) bool { return !isProbePath(c.Request().URL.Path) }, tooMany),
+		}, TooMany),
+		RateLimit(probe, func(c *echo.Context) bool { return !isProbePath(c.Request().URL.Path) }, TooMany),
 	}
 }
 
-// tooMany answers in kind: JSON for API and MCP callers, HTML that partials/htmx-errors swaps in.
-func tooMany(c *echo.Context) error {
+// TooMany is every rate limiter's 429: JSON for API and MCP callers, an alert that partials/htmxerrors swaps in.
+func TooMany(c *echo.Context) error {
 	SetNegotiationHeaders(c, http.StatusTooManyRequests)
 	if WantsJSON(c) {
 		return c.JSON(http.StatusTooManyRequests, map[string]string{"error": LimitedMessage})

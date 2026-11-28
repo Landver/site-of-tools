@@ -5,8 +5,6 @@ import (
 	"net/http"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/labstack/echo/v5"
 
@@ -68,8 +66,8 @@ func Register(e *echo.Echo, svc *Service, trace *Tracer, short *Shortener, base 
 	}
 	h := &handler{svc: svc, trace: trace, short: short, base: base, lim: lim}
 
-	pure := platform.RateLimit(lim.Pure, nil, limited)
-	keyed := platform.RateLimit(lim.Short, nil, limited)
+	pure := platform.RateLimit(lim.Pure, nil, platform.TooMany)
+	keyed := platform.RateLimit(lim.Short, nil, platform.TooMany)
 
 	e.GET("/", h.inspect, pure)
 	e.GET("/clean", h.clean, pure)
@@ -88,7 +86,7 @@ func Register(e *echo.Echo, svc *Service, trace *Tracer, short *Shortener, base 
 	// An empty form dials nothing, so it does not spend the fetch budget.
 	fetch := platform.RateLimit(lim.Fetch, func(c *echo.Context) bool {
 		return strings.TrimSpace(c.QueryParam("u")) == ""
-	}, limited)
+	}, platform.TooMany)
 	e.GET("/trace", h.traceRoute, fetch)
 	e.GET("/headers", h.headers, fetch)
 	// Pasted headers are only parsed, never fetched.
@@ -100,7 +98,7 @@ func Register(e *echo.Echo, svc *Service, trace *Tracer, short *Shortener, base 
 	// Per-IP stops one source walking random codes past the negative cache into the database (every random
 	// code is a miss); the global breaker keeps the aggregate off the other subdomains.
 	e.GET("/s/:code", h.redirect,
-		platform.RateLimit(lim.Resolve, nil, limited),
+		platform.RateLimit(lim.Resolve, nil, platform.TooMany),
 		platform.RateLimit(lim.ResolveGlobal, nil, func(c *echo.Context) error {
 			return c.String(http.StatusServiceUnavailable, "busy, try again shortly")
 		}))
@@ -424,7 +422,7 @@ func (h *handler) shortError(c *echo.Context, vm map[string]any, err error) erro
 }
 
 func (h *handler) fail(c *echo.Context, vm map[string]any, code int, msg, page string) error {
-	vm["Error"] = sentence(msg)
+	vm["Error"] = platform.Sentence(msg)
 	return platform.Reply(c, code, map[string]string{"error": msg}, vm, page, "link/error")
 }
 
@@ -660,34 +658,6 @@ func (h *handler) encoding(c *echo.Context) error {
 func (h *handler) privacy(c *echo.Context) error {
 	return c.Render(http.StatusOK, "link/privacy",
 		h.vm("", "Extension privacy", privacyDesc, ""))
-}
-
-func sentence(s string) string {
-	s = strings.TrimSpace(s)
-	if s == "" {
-		return s
-	}
-	// curl is a command's name, and keeps its case at the start of one too.
-	if r, size := utf8.DecodeRuneInString(s); unicode.IsLower(r) && !strings.HasPrefix(s, "curl ") {
-		s = string(unicode.ToUpper(r)) + s[size:]
-	}
-	if !strings.HasSuffix(s, ".") && !strings.HasSuffix(s, "?") && !strings.HasSuffix(s, "!") {
-		s += "."
-	}
-	return s
-}
-
-func limited(c *echo.Context) error {
-	const msg = platform.LimitedMessage
-	// A link back to the refused page; a POST can't be replayed by one.
-	retry := c.Request().URL.Path
-	if c.Request().Method == http.MethodGet {
-		retry = c.Request().URL.RequestURI()
-	}
-	return platform.Reply(c, http.StatusTooManyRequests,
-		map[string]string{"error": msg},
-		map[string]any{"Title": "Slow down — Link Tools", "Desc": msg, "Error": msg, "Active": "", "Retry": retry},
-		"link/ratelimited", "link/error")
 }
 
 // SitemapPages lists the indexable tool pages for platform.RegisterSEO; redirects and the console stay out.

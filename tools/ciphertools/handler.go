@@ -122,11 +122,11 @@ func Register(e *echo.Echo, base string, static fs.FS, lim *Limits) {
 	}
 	h := &handler{base: base, lim: lim}
 	e.Use(immutableEngine)
-	e.GET(enginePath, (&engine{static: static}).serve, platform.RateLimit(lim.Engine, nil, limited))
+	e.GET(enginePath, (&engine{static: static}).serve, platform.RateLimit(lim.Engine, nil, platform.TooMany))
 	for _, p := range pages {
 		e.GET(p.Path, func(c *echo.Context) error { return c.Render(http.StatusOK, "cipher/"+p.Key, h.vm(p)) })
 	}
-	rate := map[bool]echo.MiddlewareFunc{false: platform.RateLimit(lim.Pure, nil, limited), true: platform.RateLimit(lim.Heavy, nil, limited)}
+	rate := map[bool]echo.MiddlewareFunc{false: platform.RateLimit(lim.Pure, nil, platform.TooMany), true: platform.RateLimit(lim.Heavy, nil, platform.TooMany)}
 	for _, op := range Ops() {
 		e.POST(op.Path, h.op(op), middleware.BodyLimit(maxBody), rate[op.Heavy])
 	}
@@ -263,12 +263,6 @@ func readInput(c *echo.Context) (Input, error) {
 		}
 	}
 	return in, nil
-}
-
-func limited(c *echo.Context) error {
-	return c.JSON(http.StatusTooManyRequests, map[string]string{
-		"error": "Too many requests from your address. The pages run in your browser and need none of these; this limit is for the API.",
-	})
 }
 
 // SitemapPages lists this tool's indexable URLs, for platform.RegisterSEO.

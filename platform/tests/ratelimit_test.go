@@ -197,3 +197,34 @@ func TestClientLimitAnswersInKind(t *testing.T) {
 		}
 	}
 }
+
+// TestTooManyAnswersInKind: every tool's 429; htmx gets the alert uncached and unpushed.
+func TestTooManyAnswersInKind(t *testing.T) {
+	e := platform.NewApp(nil, fstest.MapFS{}, false, nil)
+	e.GET("/", func(c *echo.Context) error { return c.NoContent(http.StatusOK) },
+		platform.RateLimit(platform.NewLimiter(0.001, 1), nil, platform.TooMany))
+	for _, tc := range []struct {
+		hdr  map[string]string
+		want string
+	}{
+		{map[string]string{"Accept": "application/json"}, `"error":"` + platform.LimitedMessage},
+		{map[string]string{"Accept": "text/html"}, `<div class="alert-error" role="alert">` + platform.LimitedMessage},
+		{map[string]string{"HX-Request": "true"}, `class="alert-error"`},
+	} {
+		var rec *httptest.ResponseRecorder
+		for range 2 {
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			for k, v := range tc.hdr {
+				req.Header.Set(k, v)
+			}
+			rec = httptest.NewRecorder()
+			e.ServeHTTP(rec, req)
+		}
+		if rec.Code != http.StatusTooManyRequests || !strings.Contains(rec.Body.String(), tc.want) {
+			t.Errorf("%v: %d %q, want 429 containing %q", tc.hdr, rec.Code, rec.Body.String(), tc.want)
+		}
+		if tc.hdr["HX-Request"] != "" && (rec.Header().Get("HX-Push-Url") != "false" || rec.Header().Get("Cache-Control") != "no-store") {
+			t.Errorf("htmx 429 headers = %v, want HX-Push-Url false and no-store", rec.Header())
+		}
+	}
+}

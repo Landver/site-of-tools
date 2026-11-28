@@ -36,13 +36,9 @@ func Register(e *echo.Echo, svc iptools.Looker, corpus *Corpus, blocklist iptool
 	h := &handler{svc: svc, corpus: corpus, blocklist: blocklist, lim: lim}
 	// The page shell scores nothing, so only the JSON GET spends the budget.
 	page := func(c *echo.Context) bool { return !platform.WantsJSON(c) }
-	e.GET("/", h.index, platform.RateLimit(lim.Check, page, limited))
-	e.POST("/check", h.check, platform.RateLimit(lim.Check, nil, limited))
+	e.GET("/", h.index, platform.RateLimit(lim.Check, page, platform.TooMany))
+	e.POST("/check", h.check, platform.RateLimit(lim.Check, nil, platform.TooMany))
 	e.GET("/botcheck-sw.js", h.serviceWorker)
-}
-
-func limited(c *echo.Context) error {
-	return refuse(c, http.StatusTooManyRequests, "Too many checks from your address. Try again in a few seconds.")
 }
 
 func refuse(c *echo.Context, code int, msg string) error {

@@ -1,4 +1,4 @@
-{{/* Route-neutral: rate limits and the disabled 503 fire on any page, so no page's result template fits. */}}
+{{/* Route-neutral: the disabled 503 fires on any page, so no page's result template fits. */}}
 {{define "link/error"}}
 <div class="alert-error" data-announce="{{.Error}}">{{.Error}}</div>
 {{/* A POST form, not a link: the input may be a curl command with cookies in it. */}}
@@ -8,22 +8,4 @@
   <button type="submit" class="btn-secondary">{{.Label}} &rarr;</button>
 </form>
 {{end}}
-{{end}}
-
-{{define "link/ratelimited"}}
-<!DOCTYPE html>
-<html lang="en">
-{{template "partials/head" .}}
-<body>
-  {{template "link/skip" .}}
-  {{template "partials/header" .}}
-  <main class="page-main">
-    {{template "link/nav" .}}
-    <h1 class="mt-1 text-2xl font-semibold text-strong">Slow down a moment</h1>
-    <p class="mt-3 text-sm text-muted">{{.Error}}</p>
-    <p class="mt-4 text-sm"><a href="{{.Retry}}" class="text-brand-ink hover:underline">Try again</a></p>
-  </main>
-  {{template "partials/footer" .}}
-</body>
-</html>
 {{end}}

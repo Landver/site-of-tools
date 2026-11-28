@@ -6,8 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/labstack/echo/v5"
 
@@ -69,8 +67,8 @@ func Register(e *echo.Echo, svc Looker, geo iptools.Looker, dom *DomainClient, l
 	}
 	h := &handler{svc: svc, geo: geo, dom: dom, lim: lim}
 	h.spr, h.ecs, h.tra = Checks(svc)
-	lookup := platform.RateLimit(lim.Lookup, bare, limited)
-	walk := platform.RateLimit(lim.Walk, bare, limited)
+	lookup := platform.RateLimit(lim.Lookup, bare, platform.TooMany)
+	walk := platform.RateLimit(lim.Walk, bare, platform.TooMany)
 	e.GET("/", h.index, lookup)
 	e.GET("/consistency", h.consistency, walk)
 	e.GET("/trace", h.trace, walk)
@@ -146,21 +144,11 @@ func answered(c *echo.Context, name string, body any, err error, vm map[string]a
 	case errors.Is(err, ErrDisabled):
 		return unavailable(c, UnavailableMessage, vm)
 	case err != nil:
-		vm["Error"], vm["ErrIP"], vm["TitleName"] = sentence(err.Error()), errors.Is(err, ErrNeedDomain), "Error"
+		vm["Error"], vm["ErrIP"], vm["TitleName"] = platform.Sentence(err.Error()), errors.Is(err, ErrNeedDomain), "Error"
 		return platform.Reply(c, statusFor(err), map[string]string{"name": name, "error": err.Error()}, vm, "dns/page", "dns/frag")
 	}
 	vm["TitleName"] = cmp.Or(UnicodeName(name), name)
 	return platform.Reply(c, http.StatusOK, body, vm, "dns/page", "dns/frag")
-}
-
-// sentence capitalises a Go-style error for the page; the JSON keeps the Go form.
-func sentence(s string) string {
-	r, size := utf8.DecodeRuneInString(s)
-	s = string(unicode.ToUpper(r)) + s[size:]
-	if !strings.HasSuffix(s, ".") && !strings.HasSuffix(s, "?") && !strings.HasSuffix(s, "!") {
-		s += "."
-	}
-	return s
 }
 
 // domain serves registration (RDAP) and CT subdomains; each half degrades on its own.
@@ -223,18 +211,6 @@ func (h *handler) index(c *echo.Context) error {
 
 // bare pages query nothing, so they don't count.
 func bare(c *echo.Context) bool { return strings.TrimSpace(c.QueryParam("name")) == "" }
-
-// limited is the rate limiter's answer: JSON, a page offering the same request, or a notice above the result.
-func limited(c *echo.Context) error {
-	const msg = "Too many lookups from your IP address. One lookup asks several upstream servers, so this tool is rate limited. Try again in a second."
-	_, vm := view(c, cmp.Or(strings.TrimPrefix(c.Request().URL.Path, "/"), "lookup"), "Slow down · DNS Tools", msg)
-	vm["Error"], vm["Retry"] = msg, c.Request().URL.RequestURI()
-	if platform.IsHTMX(c) {
-		// Above the last result, not over it.
-		c.Response().Header().Set("HX-Reswap", "afterbegin")
-	}
-	return platform.Reply(c, http.StatusTooManyRequests, map[string]string{"error": msg}, vm, "dns/page", "dns/slowdown")
-}
 
 // statusFor maps domain errors to HTTP status: the caller's mistakes are 400, upstream failures 502.
 func statusFor(err error) int {

@@ -49,32 +49,9 @@ func Register(e *echo.Echo, svc Looker, chk Checker, lim *Limits) {
 		lim = NewLimits()
 	}
 	h := &handler{svc: svc, chk: chk, lim: lim}
-	e.GET("/", h.index, platform.RateLimit(lim.Lookup, nil, h.limited))
-	e.GET("/cidr", h.cidr, platform.RateLimit(lim.CIDR, nil, h.limited))
+	e.GET("/", h.index, platform.RateLimit(lim.Lookup, nil, platform.TooMany))
+	e.GET("/cidr", h.cidr, platform.RateLimit(lim.CIDR, nil, platform.TooMany))
 	e.GET("/history", history)
-}
-
-func (h *handler) limited(c *echo.Context) error {
-	const code = http.StatusTooManyRequests
-	platform.SetNegotiationHeaders(c, code)
-	if platform.WantsJSON(c) {
-		return c.JSON(code, map[string]string{"error": platform.LimitedMessage})
-	}
-	var page string
-	var vm map[string]any
-	switch c.Path() {
-	case "/cidr":
-		page, vm = "ip/cidr", cidrVM(strings.TrimSpace(c.QueryParam("cidr")))
-	default:
-		page, vm = "ip/index", lookupVM(strings.TrimSpace(c.QueryParam("ip")))
-		if platform.IsHTMX(c) {
-			page = "ip/result"
-		} else {
-			vm["Conn"] = platform.Conn(c)
-		}
-	}
-	vm["Error"] = platform.LimitedMessage
-	return c.Render(code, page, vm)
 }
 
 func lookupVM(query string) map[string]any {
