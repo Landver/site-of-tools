@@ -27,6 +27,7 @@ import (
 	"github.com/Landver/site-of-tools/tools/linktools"
 	"github.com/Landver/site-of-tools/tools/mailtools"
 	"github.com/Landver/site-of-tools/tools/mcptools"
+	"github.com/Landver/site-of-tools/tools/speedtest"
 )
 
 // Version is the application version, set at build time via -ldflags="-X main.Version=...".
@@ -130,13 +131,14 @@ func run() error {
 		platform.TemplateSource{Embed: ciphertools.Templates, DevDir: "tools/ciphertools/templates"},
 		platform.TemplateSource{Embed: mailtools.Templates, DevDir: "tools/mailtools/templates"},
 		platform.TemplateSource{Embed: mcptools.Templates, DevDir: "tools/mcptools/templates"},
+		platform.TemplateSource{Embed: speedtest.Templates, DevDir: "tools/speedtest/templates"},
 	)
 
 	apps := map[string]*echo.Echo{}
 	ownHosts := []string{cfg.MongoURI}
 	// One budget per client across every subdomain, at mcptools' per-IP ceiling so each tool's own limit decides.
 	siteLim, probeLim := platform.NewLimiter(20, 100), platform.NewLimiter(0.2, 5)
-	for _, sub := range []string{"", "ip", "botcheck", "dns", "link", "cipher", "mail", "mcp"} {
+	for _, sub := range []string{"", "ip", "botcheck", "dns", "link", "cipher", "mail", "mcp", "speed"} {
 		apps[sub] = platform.NewApp(renderer, staticFS, cfg.IsDev(), reqlog)
 		apps[sub].Use(platform.ClientLimit(siteLim, probeLim)...)
 		ownHosts = append(ownHosts, cfg.VHost(sub))
@@ -195,6 +197,9 @@ func run() error {
 	mailSvc := mailtools.NewService(httpsGuard, mailStore, cfg.SpamhausDQSKey)
 	mailtools.Register(apps["mail"], cfg.URL("mail"), mailSvc, mailLim)
 
+	// Plain geo: the page shows the visitor's ASN and proxy flag, not open ports.
+	speedtest.Register(apps["speed"], geo, speedtest.NewLimits(cfg.SpeedDailyGB*1_000_000_000))
+
 	mcptools.Register(apps["mcp"], mcptools.Deps{
 		Geo: shodanGeo, DNSGeo: geo, Blocklist: ipCheck,
 		DNS: dnsSvc, Domain: domainClient, Blog: blog, Mail: mailSvc,
@@ -211,6 +216,7 @@ func run() error {
 	platform.RegisterSEO(apps["cipher"], cfg.URL("cipher"), ciphertools.SitemapPages)
 	platform.RegisterSEO(apps["mail"], cfg.URL("mail"), mailtools.SitemapPages)
 	platform.RegisterSEO(apps["mcp"], cfg.URL("mcp"), mcptools.SitemapPages)
+	platform.RegisterSEO(apps["speed"], cfg.URL("speed"), speedtest.SitemapPages)
 
 	hosts := make(map[string]*echo.Echo, len(apps))
 	for sub, app := range apps {

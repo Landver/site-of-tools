@@ -11,6 +11,7 @@
 @source "../../../tools/ciphertools/templates/**/*.html";
 @source "../../../tools/mailtools/templates/**/*.html";
 @source "../../../tools/mcptools/templates/**/*.html";
+@source "../../../tools/speedtest/templates/**/*.html";
 
 /* data-theme, not the OS query, so the toggle can override; only the sun/moon icon swap uses it. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));

@@ -48,6 +48,11 @@ func Tools(cfg platform.Config) []platform.Tool {
 			Desc: "Every tool here, for AI agents: connect Claude, ChatGPT, Cursor, VS Code, Codex or Gemini by URL and they call the tools directly, free and with no key.",
 			URL:  cfg.URL("mcp"),
 		},
+		{
+			Name: "Speed test",
+			Desc: "Download, upload, idle and loaded latency, jitter and a bufferbloat grade, with plain verdicts for streaming, gaming and video calls. No tracking, curl-able endpoints.",
+			URL:  cfg.URL("speed"),
+		},
 	}
 }
 

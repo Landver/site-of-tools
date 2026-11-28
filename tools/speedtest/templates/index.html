@@ -1,0 +1,104 @@
+{{define "speed/index"}}
+<!DOCTYPE html>
+<html lang="en">
+{{template "partials/head" .}}
+<body>
+  {{template "partials/header" .}}
+
+  <main id="main" tabindex="-1" class="page-main">
+    <h1 class="text-2xl font-semibold text-strong">Speed test</h1>
+    <p class="mt-2 text-sm text-muted">
+      Download, upload, latency and bufferbloat, with a plain verdict for streaming, gaming and video calls.
+      Measured from your browser to our server through Cloudflare.
+    </p>
+
+    <div x-data="speedtest" data-engine="{{asset "js/cf-speedtest.js"}}" class="mt-6 flex flex-wrap gap-4 items-start"
+         x-on:visibilitychange.document="document.hidden && state === 'running' && pause()">
+      <section class="card" aria-labelledby="run-title">
+        <h2 id="run-title" class="eyebrow">connection quality</h2>
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="button" class="btn-primary" x-on:click="start()" x-bind:disabled="state === 'running'"
+                  x-text="state === 'idle' ? 'Start test' : (state === 'running' ? 'Testing…' : 'Run again')">Start test</button>
+          <span class="text-sm text-faint" x-show="state === 'running'" x-cloak x-text="phase ? announce : 'Starting…'"></span>
+        </div>
+        <noscript><p class="mt-3 text-sm text-muted">The test runs in your browser and needs JavaScript.</p></noscript>
+
+        <p class="mt-4 font-mono text-4xl text-strong tabular-nums" x-show="state === 'running'" x-cloak x-text="live || '…'"></p>
+        <div class="mt-4 h-2 w-full overflow-hidden rounded bg-canvas border border-line" x-show="state !== 'idle'" x-cloak
+             role="progressbar" aria-label="Test progress" aria-valuemin="0" aria-valuemax="100" x-bind:aria-valuenow="progress">
+          <div class="h-full bg-brand motion-safe:transition-all" x-bind:style="'width:' + progress + '%'"></div>
+        </div>
+        <p class="mt-3 text-sm text-muted" x-show="state === 'paused'" x-cloak x-text="announce"></p>
+        <div class="mt-3 alert-error" role="alert" x-show="state === 'error'" x-cloak x-text="error"></div>
+        <p class="mt-3 text-xs text-faint wrap-anywhere" x-show="error && state === 'done'" x-cloak x-text="'Note: ' + error"></p>
+        <p class="sr-only" aria-live="polite" x-text="announce"></p>
+
+        <div x-show="state === 'done'" x-cloak class="mt-4">
+          <div class="telemetry-strip">
+            <template x-for="c in [['Download', r.down, 'Mbps'], ['Upload', r.up, 'Mbps'], ['Idle latency', r.ping, 'ms'], ['Loaded latency', r.loaded, 'ms']]" x-bind:key="c[0]">
+              <div class="telemetry-card"><span class="text-xs text-faint" x-text="c[0]"></span>
+                <span class="font-mono text-2xl text-strong"><span x-text="c[1]"></span> <span class="text-sm text-muted" x-text="c[2]"></span></span></div>
+            </template>
+          </div>
+          <dl class="spec grid-cols-[10rem_1fr]">
+            <dt>Jitter</dt><dd class="font-mono"><span x-text="r.jitter"></span> ms</dd>
+            <dt>Bufferbloat grade</dt>
+            <dd><span class="badge badge-neutral" x-text="r.grade || '—'"></span></dd>
+            <template x-for="v in verdicts" x-bind:key="v.label">
+              <div class="contents">
+                <dt x-text="v.label"></dt>
+                <dd><span class="badge" x-bind:class="v.cls" x-text="v.name"></span></dd>
+              </div>
+            </template>
+          </dl>
+          <p class="mt-3 text-xs text-muted" x-show="r.ceiling">
+            Above about 300 Mbps this test is limited by the path from Cloudflare to our server, not by your line:
+            read the result as "at least".
+          </p>
+        </div>
+      </section>
+
+      <section class="card">
+        {{template "partials/conn" .Conn}}
+        {{with .Edge}}<p class="mt-3 text-xs text-faint">Cloudflare data centre serving you: <span class="font-mono text-strong">{{.}}</span></p>{{end}}
+      </section>
+    </div>
+
+    <section class="mt-6 card" aria-labelledby="meaning-title">
+      <h2 id="meaning-title" class="eyebrow">what the numbers mean</h2>
+      <dl class="grid gap-y-3 text-sm">
+        <div><dt class="text-strong">Download and upload</dt>
+          <dd class="text-muted">In megabits per second. Divide by 8 for megabytes per second: 100 Mbps moves about 12 MB a second. 4K video needs about 25 Mbps; a video call needs a few Mbps each way.</dd></div>
+        <div><dt class="text-strong">Latency</dt>
+          <dd class="text-muted">How long a tiny request takes to come back. Under 50 ms feels instant; games and calls notice anything over 100 ms.</dd></div>
+        <div><dt class="text-strong">Latency under load and bufferbloat</dt>
+          <dd class="text-muted">The same latency while the line is full. If it jumps, your router queues too much data, and calls stutter whenever someone downloads. A is good, F is bad.</dd></div>
+        <div><dt class="text-strong">Jitter</dt>
+          <dd class="text-muted">How much latency varies between requests. Low jitter keeps voice and video smooth.</dd></div>
+        <div><dt class="text-strong">Lower than you expected?</dt>
+          <dd class="text-muted">Wi-Fi, a busy device or a VPN is often the limit, not your provider. Try a cable, close other downloads, and compare.</dd></div>
+      </dl>
+    </section>
+
+    <details class="mt-4 text-sm">
+      <summary class="cursor-pointer text-faint hover:text-muted">How it measures, and using it from the terminal</summary>
+      <div class="mt-3 space-y-3 text-muted">
+        <p>Cloudflare's open-source engine times requests of 100 kB to 50 MB to this one server through Cloudflare:
+          speed is the 90th percentile of their throughput, latency the median of empty requests. Nothing is stored.</p>
+        <div class="space-y-2 font-mono text-xs">
+          <p><span class="text-faint"># download speed, 25 MB</span><br>
+             <span class="text-strong wrap-anywhere">curl -o /dev/null -w '%{speed_download} bytes/s\n' '{{toolURL "speed"}}/__down?bytes=25000000'</span></p>
+          <p><span class="text-faint"># upload speed, 10 MB</span><br>
+             <span class="text-strong wrap-anywhere">head -c 10000000 /dev/urandom | curl -o /dev/null -w '%{speed_upload} bytes/s\n' --data-binary @- {{toolURL "speed"}}/__up</span></p>
+          <p><span class="text-faint"># endpoints and limits (JSON)</span><br>
+             <span class="text-strong">curl {{toolURL "speed"}}</span></p>
+        </div>
+      </div>
+    </details>
+  </main>
+
+  {{template "partials/footer" .}}
+  <script src="{{asset "js/speedtest.js"}}"></script>
+</body>
+</html>
+{{end}}
