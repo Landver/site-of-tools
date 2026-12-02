@@ -23,7 +23,7 @@ help:
 	@echo "  deps       go mod tidy (populate go.mod + go.sum)"
 	@echo "  tools      fetch Tailwind binary, install air, enable git hooks"
 	@echo "  hooks      enable the pre-push test gate (git core.hooksPath)"
-	@echo "  assets     download IP2Location LITE databases (needs token in .env)"
+	@echo "  assets     download or refresh IP2Location LITE databases (needs token in .env)"
 	@echo "  mongo-init create the site-of-tools database on the Mongo server (needs MONGODB_URI)"
 	@echo "  css        build minified stylesheet"
 	@echo "  css-watch  rebuild stylesheet on change"

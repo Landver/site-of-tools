@@ -18,18 +18,32 @@ targets=(
   "tools/iptools/assets/ip2proxy|PX12LITEBIN|IP2PROXY-LITE-PX12.BIN"
 )
 
+command -v unzip >/dev/null || unzip() { busybox unzip "$@"; }
+
+# Header bytes 2-4 are the edition's yy mm dd; printed as YYYYMMDD so editions compare as numbers.
+edition() { head -c 5 "$1" | od -An -tu1 | awk 'NR == 1 { printf "20%02d%02d%02d\n", $3, $4, $5 }'; }
+
+# Next to the BINs, so the final mv is a same-filesystem rename and /tmp's size doesn't matter.
+mkdir -p tools/iptools/assets
+tmp="$(mktemp -d tools/iptools/assets/.tmp.XXXXXX)"
+changed=0
+# The app holds the BINs open, so it reads a swapped file only after a restart, even if a later fetch failed.
+trap 'rm -rf "$tmp"; [ "$changed" -eq 0 ] || ! docker compose ps -q site-of-tools 2>/dev/null | grep -q . || docker compose restart site-of-tools' EXIT
+
 for t in "${targets[@]}"; do
   IFS='|' read -r dir code bin <<<"$t"
   mkdir -p "$dir"
-  if [ -f "$dir/$bin" ]; then
-    echo "skip  $dir/$bin (exists)"
+  curl -fsSL -o "$tmp/db.zip" "${BASE}&file=${code}"
+  unzip -o -q -j "$tmp/db.zip" "$bin" -d "$tmp"
+  old=0
+  [ -f "$dir/$bin" ] && old=$(edition "$dir/$bin")
+  new=$(edition "$tmp/$bin")
+  if [ "$new" -le "$old" ]; then
+    echo "same  $bin ($old)"
+    rm -f "$tmp/$bin"
     continue
   fi
-  echo "fetch $bin (code=$code)"
-  tmp="$(mktemp).zip"
-  curl -fsSL -o "$tmp" "${BASE}&file=${code}"
-  unzip -o -j "$tmp" "$bin" -d "$dir"
-  rm -f "$tmp"
+  mv "$tmp/$bin" "$dir/$bin"
+  echo "new   $bin: $old -> $new"
+  changed=$((changed + 1))
 done
-
-echo "done."

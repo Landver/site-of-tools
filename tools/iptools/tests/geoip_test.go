@@ -113,3 +113,10 @@ func TestWithShodanLeavesPlainServiceOffline(t *testing.T) {
 		t.Errorf("lookup after a hang-up = %+v, %v after %d InternetDB calls; want geo only, no new call", got, err, hits.Load())
 	}
 }
+
+func TestEditionIsAPastDate(t *testing.T) {
+	svc, _ := integrationService(t)
+	if ed := svc.Edition(); ed.Year() < 2020 || ed.After(time.Now()) {
+		t.Errorf("Edition = %v; want a past date after 2020", ed)
+	}
+}

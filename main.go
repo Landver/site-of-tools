@@ -161,6 +161,10 @@ func run() error {
 	geo, err := iptools.OpenService(cfg.DB11V4, cfg.DB11V6, cfg.ASNV4, cfg.ASNV6, cfg.PX12)
 	if err != nil {
 		log.Printf("ip tools: databases not loaded (%v); the tool will show a friendly message", err)
+	} else if ed := geo.Edition(); time.Since(ed) > 45*24*time.Hour {
+		log.Printf("ip tools: WARNING IP2Location data is from %s; the weekly make assets cron is not running", ed.Format(time.DateOnly))
+	} else {
+		log.Printf("ip tools: IP2Location data from %s", ed.Format(time.DateOnly))
 	}
 	// Shodan's terms: fetched live per request, never stored. Blank SHODAN_INTERNETDB_URL disables it.
 	// DNS keeps the plain geo: it shows no open ports, so it must not spend the Shodan budget per record.

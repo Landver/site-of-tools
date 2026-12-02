@@ -81,7 +81,12 @@ same relative path (binary cwd is `/`).
 
 IP2Location BINs (~2.4 GB incl. IP2Proxy PX12, read via `ReadAt`, ~no RAM):
 gitignored, in `tools/iptools/assets/` on the host, bind-mounted read-only,
-fetched by `make assets` (`IP2LOCATION_DOWNLOAD_TOKEN` in `.env`).
+fetched by `make assets` (`IP2LOCATION_DOWNLOAD_TOKEN` in `.env`). It swaps in
+only BINs whose header edition is newer, then restarts the container if one
+runs there. Prod runs it weekly from root's crontab; the app logs the oldest
+BIN date at startup, with a WARNING past 45 days:
+
+    0 4 * * 1 cd /srv/my_projects/site-of-tools && flock -n /tmp/assets.lock make assets >> /var/log/ip2location-update.log 2>&1
 
 ## 7. Local development
 
