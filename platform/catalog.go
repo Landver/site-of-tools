@@ -26,6 +26,27 @@ func Catalog() []ToolSection {
 
 var defaultCatalog = []ToolSection{
 	{
+		ID:        "botcheck",
+		Name:      "Bot Check",
+		Subdomain: "botcheck",
+		Tools: []ToolItem{
+			{
+				Key:       "botcheck",
+				Name:      "Browser Fingerprint & Bot Score",
+				Path:      "/",
+				Subdomain: "botcheck",
+				ShortDesc: "Score browser signals against bots, automation and proxies",
+				Badges:    []string{"Fingerprint", "Score"},
+				Tech: []string{
+					"Human vs Bot Score (0-100)", "navigator.webdriver", "Headless Chrome / Puppeteer / Playwright",
+					"Canvas 2D Fingerprint", "WebGL Vendor & Renderer", "AudioContext Oscillator",
+					"Chrome Runtime Anomalies", "Screen / Window Dimension Check", "HTTP Request Header Ordering",
+					"Client Hints (Sec-CH-UA)", "Datacenter ASN Cross-Check",
+				},
+			},
+		},
+	},
+	{
 		ID:        "cipher",
 		Name:      "Cipher Tools",
 		Subdomain: "cipher",
@@ -191,98 +212,6 @@ var defaultCatalog = []ToolSection{
 		},
 	},
 	{
-		ID:        "ip",
-		Name:      "IP Tools",
-		Subdomain: "ip",
-		Tools: []ToolItem{
-			{
-				Key:       "lookup",
-				Name:      "IP lookup & Threat Intel",
-				Path:      "/",
-				Subdomain: "ip",
-				ShortDesc: "IP Geolocation, Network ASN & Proxy/VPN Threat Detector",
-				Badges:    []string{"GeoIP", "ASN", "Proxy"},
-				Tech: []string{
-					"GeoIP (City, Country, Coords)", "Timezone", "ASN & ISP", "IP2Location DB11",
-					"IP2Proxy PX12", "VPN / Proxy / Tor / DCH", "DROP / EDROP IP threat lists",
-					"IPsum Abuse Score (1-8)", "Shodan Open Ports & CVEs", "Live IPv6 Browser Probe",
-				},
-			},
-			{
-				Key:       "cidr",
-				Name:      "Subnet Calculator",
-				Path:      "/cidr",
-				Subdomain: "ip",
-				ShortDesc: "CIDR Subnet Mask and IP Range Calculator",
-				Badges:    []string{"CIDR", "IPv4/IPv6"},
-				Tech: []string{
-					"IPv4 & IPv6 CIDR", "Network Address", "Broadcast Address", "Netmask (Dotted & Hex)",
-					"Wildcard Mask", "Usable Host Range", "Host Count Calculation", "RFC 3021 /31 Subnets", "Binary Representation",
-				},
-			},
-			{
-				Key:       "probes",
-				Name:      "Probes",
-				Path:      "/probes",
-				Subdomain: "ip",
-				ShortDesc: "Who probed this site for secret files, by network, country and pool",
-				Badges:    []string{"Honeypot"},
-				Tech:      []string{"First-hand scanner list", "30-day expiry", "ASN, country and /24 tallies"},
-			},
-			{
-				Key:       "history",
-				Name:      "Lookup History",
-				Path:      "/history",
-				Subdomain: "ip",
-				ShortDesc: "Recent IP Lookup History",
-				Badges:    []string{"Audit history"},
-				Tech: []string{
-					"Recent Searches", "Saved IPs", "Quick Pivot Links", "Local Audit History",
-				},
-			},
-		},
-	},
-	{
-		ID:        "botcheck",
-		Name:      "Bot Check",
-		Subdomain: "botcheck",
-		Tools: []ToolItem{
-			{
-				Key:       "botcheck",
-				Name:      "Browser Fingerprint & Bot Score",
-				Path:      "/",
-				Subdomain: "botcheck",
-				ShortDesc: "Score browser signals against bots, automation and proxies",
-				Badges:    []string{"Fingerprint", "Score"},
-				Tech: []string{
-					"Human vs Bot Score (0-100)", "navigator.webdriver", "Headless Chrome / Puppeteer / Playwright",
-					"Canvas 2D Fingerprint", "WebGL Vendor & Renderer", "AudioContext Oscillator",
-					"Chrome Runtime Anomalies", "Screen / Window Dimension Check", "HTTP Request Header Ordering",
-					"Client Hints (Sec-CH-UA)", "Datacenter ASN Cross-Check",
-				},
-			},
-		},
-	},
-	{
-		ID:        "speed",
-		Name:      "Speed Test",
-		Subdomain: "speed",
-		Tools: []ToolItem{
-			{
-				Key:       "speed",
-				Name:      "Speed & Bufferbloat Test",
-				Path:      "/",
-				Subdomain: "speed",
-				ShortDesc: "Download, upload, idle and loaded latency, jitter",
-				Badges:    []string{"Speed", "Bufferbloat"},
-				Tech: []string{
-					"Download / Upload (Mbps)", "90th Percentile Throughput", "Idle Latency", "Loaded Latency",
-					"Bufferbloat Grade", "Jitter", "Streaming / Gaming / Video Call Verdicts", "Cloudflare Speedtest Engine",
-				},
-			},
-		},
-	},
-	{
 		ID:        "dns",
 		Name:      "DNS Tools",
 		Subdomain: "dns",
@@ -334,6 +263,58 @@ var defaultCatalog = []ToolSection{
 				Tech: []string{
 					"RDAP (RFC 7484)", "WHOIS Registrar & Dates", "Expiry Tracking",
 					"Nameservers", "Domain Status Codes", "crt.sh Certificate Transparency", "Subdomain Discovery (up to 200)",
+				},
+			},
+		},
+	},
+	{
+		ID:        "ip",
+		Name:      "IP Tools",
+		Subdomain: "ip",
+		Tools: []ToolItem{
+			{
+				Key:       "lookup",
+				Name:      "IP lookup & Threat Intel",
+				Path:      "/",
+				Subdomain: "ip",
+				ShortDesc: "IP Geolocation, Network ASN & Proxy/VPN Threat Detector",
+				Badges:    []string{"GeoIP", "ASN", "Proxy"},
+				Tech: []string{
+					"GeoIP (City, Country, Coords)", "Timezone", "ASN & ISP", "IP2Location DB11",
+					"IP2Proxy PX12", "VPN / Proxy / Tor / DCH", "DROP / EDROP IP threat lists",
+					"IPsum Abuse Score (1-8)", "Shodan Open Ports & CVEs", "Live IPv6 Browser Probe",
+				},
+			},
+			{
+				Key:       "cidr",
+				Name:      "Subnet Calculator",
+				Path:      "/cidr",
+				Subdomain: "ip",
+				ShortDesc: "CIDR Subnet Mask and IP Range Calculator",
+				Badges:    []string{"CIDR", "IPv4/IPv6"},
+				Tech: []string{
+					"IPv4 & IPv6 CIDR", "Network Address", "Broadcast Address", "Netmask (Dotted & Hex)",
+					"Wildcard Mask", "Usable Host Range", "Host Count Calculation", "RFC 3021 /31 Subnets", "Binary Representation",
+				},
+			},
+			{
+				Key:       "probes",
+				Name:      "Probes",
+				Path:      "/probes",
+				Subdomain: "ip",
+				ShortDesc: "Who probed this site for secret files, by network, country and pool",
+				Badges:    []string{"Honeypot"},
+				Tech:      []string{"First-hand scanner list", "30-day expiry", "ASN, country and /24 tallies"},
+			},
+			{
+				Key:       "history",
+				Name:      "Lookup History",
+				Path:      "/history",
+				Subdomain: "ip",
+				ShortDesc: "Recent IP Lookup History",
+				Badges:    []string{"Audit history"},
+				Tech: []string{
+					"Recent Searches", "Saved IPs", "Quick Pivot Links", "Local Audit History",
 				},
 			},
 		},
@@ -524,6 +505,25 @@ var defaultCatalog = []ToolSection{
 				Tech: []string{
 					"Model Context Protocol (MCP)", "Claude Desktop", "Cursor IDE", "VS Code",
 					"OpenAI / ChatGPT", "Codex CLI", "Gemini CLI", "Zero-Key / Free Access", "Streamable HTTP",
+				},
+			},
+		},
+	},
+	{
+		ID:        "speed",
+		Name:      "Speed Test",
+		Subdomain: "speed",
+		Tools: []ToolItem{
+			{
+				Key:       "speed",
+				Name:      "Speed & Bufferbloat Test",
+				Path:      "/",
+				Subdomain: "speed",
+				ShortDesc: "Download, upload, idle and loaded latency, jitter",
+				Badges:    []string{"Speed", "Bufferbloat"},
+				Tech: []string{
+					"Download / Upload (Mbps)", "90th Percentile Throughput", "Idle Latency", "Loaded Latency",
+					"Bufferbloat Grade", "Jitter", "Streaming / Gaming / Video Call Verdicts", "Cloudflare Speedtest Engine",
 				},
 			},
 		},

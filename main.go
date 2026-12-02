@@ -94,14 +94,13 @@ func run() error {
 	// Each skips the download if refreshed within a day, so redeploys don't re-fetch.
 	// Spamhaus DROP is free for all use; it is credited in shared/templates/partials/footer.html.
 	var syncs sync.WaitGroup
-	syncs.Add(6)
-	go func() { defer syncs.Done(); iptools.RunIPsumSync(ctx, blocklist) }()
-	go func() { defer syncs.Done(); iptools.RunSpamhausTrieSync(ctx) }()
-	go func() { defer syncs.Done(); iptools.RunTorExitSync(ctx, blocklist) }()
-	go func() { defer syncs.Done(); iptools.RunPeeringDBSync(ctx) }()
-	go func() { defer syncs.Done(); iptools.RunRPKISync(ctx) }()
-	go func() { defer syncs.Done(); botcheck.RunCrawlerSync(ctx) }()
-	go func() { defer syncs.Done(); mailtools.RunSync(ctx) }()
+	syncs.Go(func() { iptools.RunIPsumSync(ctx, blocklist) })
+	syncs.Go(func() { iptools.RunSpamhausTrieSync(ctx) })
+	syncs.Go(func() { iptools.RunTorExitSync(ctx, blocklist) })
+	syncs.Go(func() { iptools.RunPeeringDBSync(ctx) })
+	syncs.Go(func() { iptools.RunRPKISync(ctx) })
+	syncs.Go(func() { botcheck.RunCrawlerSync(ctx) })
+	syncs.Go(func() { mailtools.RunSync(ctx) })
 	// Bounded: a sync that ignores its context must not hold the process open.
 	defer waitBounded(&syncs, 5*time.Second)
 
