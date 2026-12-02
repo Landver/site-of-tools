@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	ip2location "github.com/ip2location/ip2location-go/v9"
 	ip2proxy "github.com/ip2location/ip2proxy-go/v4"
@@ -124,6 +125,22 @@ func (s *Service) closeAll() {
 	if s.proxy != nil {
 		_ = s.proxy.Close()
 	}
+}
+
+// Edition is the build date of the oldest loaded BIN.
+func (s *Service) Edition() time.Time {
+	dbs := []interface{ DatabaseVersion() string }{s.db4, s.db6, s.asn4, s.asn6}
+	if s.proxy != nil {
+		dbs = append(dbs, s.proxy)
+	}
+	var oldest time.Time
+	for _, db := range dbs {
+		t, _ := time.Parse("2006.1.2", db.DatabaseVersion())
+		if oldest.IsZero() || t.Before(oldest) {
+			oldest = t
+		}
+	}
+	return oldest
 }
 
 // Lookup's ctx bounds only the Shodan call; the BIN reads are local.
