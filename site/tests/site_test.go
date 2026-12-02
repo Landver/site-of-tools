@@ -74,17 +74,22 @@ func TestHomeJSON(t *testing.T) {
 }
 
 func TestToolsAlphabetical(t *testing.T) {
-	// Catalog order is render order: A→Z, case-insensitive ("Bot check" vs "IP Tools").
-	var got []string
+	// Render order is A→Z, case-insensitive ("Bot check" vs "IP Tools"), in the grid and the sidebar alike.
+	var tools, sections []string
 	for _, tool := range site.Tools(platform.Config{Env: "prod", BaseDomain: "corpberry.com"}) {
-		got = append(got, tool.Name)
+		tools = append(tools, tool.Name)
 	}
-	want := slices.Clone(got)
-	slices.SortFunc(want, func(a, b string) int {
-		return strings.Compare(strings.ToLower(a), strings.ToLower(b))
-	})
-	if !slices.Equal(got, want) {
-		t.Errorf("site.Tools order = %q, want A→Z %q", got, want)
+	for _, s := range platform.Catalog() {
+		sections = append(sections, s.Name)
+	}
+	for name, got := range map[string][]string{"site.Tools": tools, "platform.Catalog": sections} {
+		want := slices.Clone(got)
+		slices.SortFunc(want, func(a, b string) int {
+			return strings.Compare(strings.ToLower(a), strings.ToLower(b))
+		})
+		if !slices.Equal(got, want) {
+			t.Errorf("%s order = %q, want A→Z %q", name, got, want)
+		}
 	}
 }
 
