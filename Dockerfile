@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1
 
 # ---- 1) Build: Tailwind CSS (standalone, no Node) + fully static Go binary ----
-FROM golang:1.26 AS build
+FROM golang:1.27 AS build
 ARG TARGETARCH
-ARG TAILWIND_VERSION=v4.3.2
+ARG TAILWIND_VERSION=v4.3.5
 WORKDIR /src
 
 # Docker's TARGETARCH is amd64/arm64; Tailwind names its assets x64/arm64.
@@ -30,7 +30,7 @@ RUN mkdir -p shared/static/wasm \
 RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /app .
 
 # ---- 2) Runtime: distroless-static (CA certs + tzdata + nonroot, ~2 MB) ----
-FROM gcr.io/distroless/static-debian12:nonroot
+FROM gcr.io/distroless/static-debian13:nonroot
 # cwd / (base default is /home/nonroot): the BINs mount at /tools/iptools/assets, so the
 # repo-relative IP2LOCATION_* paths from .env resolve as in dev.
 WORKDIR /

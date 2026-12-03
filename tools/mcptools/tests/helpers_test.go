@@ -368,9 +368,8 @@ func object(t *testing.T, res *mcp.CallToolResult) map[string]any {
 		t.Fatalf("structuredContent is %T, want a JSON object", res.StructuredContent)
 	}
 	m := decode(t, []byte(text(t, res)))
-	var plain any
-	raw, err := json.Marshal(m)
-	if err != nil || json.Unmarshal(raw, &plain) != nil || !cmp.Equal(plain, res.StructuredContent) {
+	raw, err := json.Marshal(res.StructuredContent)
+	if err != nil || !cmp.Equal(m, decode(t, raw)) {
 		t.Errorf("text block differs from structuredContent:\n%s\n%v", text(t, res), res.StructuredContent)
 	}
 	return m
