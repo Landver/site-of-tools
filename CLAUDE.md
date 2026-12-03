@@ -28,13 +28,13 @@ Go + this frontend stack: prefer the simple idiomatic path, explain Go choices.
 
 ## Pinned versions (don't drift; re-verify before bumping)
 
-Go 1.26.x · `github.com/labstack/echo/v5` · htmx 2.0.x · Alpine 3.15.x ·
+Go 1.27.x · `github.com/labstack/echo/v5` · htmx 2.0.x · Alpine 3.17.x ·
 Tailwind v4.3.x · air v1.65.x · `ip2location-go/v9` v9.8.x ·
-`ip2proxy-go/v4` v4.2.x (v3 panics on PX12) · `miekg/dns` v1.1.73 ·
-`go.mongodb.org/mongo-driver/v2` v2.8.x · `x/net` v0.57.x · `x/crypto` v0.54.x
-(ciphertools only) · `go-cmp` v0.7.x · `goldmark` v1.8.4 · `goldmark-meta`
-v1.1.0 · `modelcontextprotocol/go-sdk` v1.8.x + `google/jsonschema-go` v0.4.x
-(mcptools only) · `gcr.io/distroless/static-debian12:nonroot`.
+`ip2proxy-go/v4` v4.2.x (v3 panics on PX12) · `miekg/dns` v1.1.74 ·
+`go.mongodb.org/mongo-driver/v2` v2.10.x · `x/net` v0.63.x · `x/crypto` v0.59.x
+(ciphertools only) · `go-cmp` v0.7.x · `goldmark` v1.8.7 · `goldmark-meta`
+v1.1.0 · `modelcontextprotocol/go-sdk` v1.9.x + `google/jsonschema-go` v0.4.x
+(mcptools only) · `gcr.io/distroless/static-debian13:nonroot`.
 
 ## Echo v5, not v4
 

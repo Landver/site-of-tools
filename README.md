@@ -1,7 +1,7 @@
 # site-of-tools (`corpberry.com`)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Go 1.26](https://img.shields.io/badge/Go-1.26+-00ADD8?logo=go&logoColor=white)](go.mod)
+[![Go 1.27](https://img.shields.io/badge/Go-1.27+-00ADD8?logo=go&logoColor=white)](go.mod)
 [![CI/CD](https://github.com/Landver/site-of-tools/actions/workflows/ci.yml/badge.svg)](https://github.com/Landver/site-of-tools/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Landver/site-of-tools?include_prereleases&logo=github)](https://github.com/Landver/site-of-tools/releases)
 [![MCP Enabled](https://img.shields.io/badge/MCP-enabled-8A2BE2)](https://mcp.corpberry.com)
@@ -48,7 +48,7 @@ It listens on `:8080` and routes subdomains locally (`ip.localhost:8080`, …).
 
 ## Develop
 
-Needs Go 1.26+ and Make.
+Needs Go 1.27+ and Make.
 
 ```bash
 cp .env.example .env   # optional: IP2Location token, MongoDB URI

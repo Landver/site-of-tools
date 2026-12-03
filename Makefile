@@ -4,7 +4,7 @@ include .env
 export
 endif
 
-TAILWIND_VERSION := v4.3.2
+TAILWIND_VERSION := v4.3.5
 TAILWIND := ./shared/tailwindcss
 # Tailwind names its release assets macos/linux and x64/arm64.
 UNAME_S := $(shell uname -s)

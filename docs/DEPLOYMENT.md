@@ -61,9 +61,9 @@ must answer 403.
 
 ## 5. Docker
 
-[`Dockerfile`](../Dockerfile): a `golang:1.26` stage fetches the arch-correct
+[`Dockerfile`](../Dockerfile): a `golang:1.27` stage fetches the arch-correct
 Tailwind binary, builds `styles.css` and a static binary (`CGO_ENABLED=0`,
-required for distroless); the runtime is `distroless/static-debian12:nonroot`
+required for distroless); the runtime is `distroless/static-debian13:nonroot`
 with just `/app`. A commit that doesn't change the binary rebuilds to an
 identical image, so compose doesn't recreate the container.
 
@@ -90,7 +90,7 @@ BIN date at startup, with a WARNING past 45 days:
 
 ## 7. Local development
 
-Once: Go 1.26.x (no LTS; bump about every 6 months), `make tools` (Tailwind,
+Once: Go 1.27.x (no LTS; bump about every 6 months), `make tools` (Tailwind,
 air, git hooks), `make deps`, `make assets`. Then `make css-watch` and
 `make dev` in two terminals, and open `http://localhost:8080` /
 `http://ip.localhost:8080` (browsers route `*.localhost` to 127.0.0.1).
