@@ -48,6 +48,26 @@ func TestTraceAndShortBudgetsAreSeparate(t *testing.T) {
 	}
 }
 
+// The owner's key is never rate limited on /short; a wrong key still is.
+func TestShortBudgetSkipsTheOwnerKey(t *testing.T) {
+	t.Parallel()
+	e := newLinkApp(t, nil, offlineShortener(t), nil)
+	const client = "203.0.113.41"
+	owner := map[string]string{"Accept": asJSON["Accept"], "X-Api-Key": testAPIKey}
+	for i := range 20 {
+		if rec := fromClient(e, "/short", client, owner); rec.Code == http.StatusTooManyRequests {
+			t.Fatalf("owner request %d = 429, want no limit", i+1)
+		}
+	}
+	wrong := map[string]string{"Accept": asJSON["Accept"], "X-Api-Key": "wrong"}
+	for range 5 {
+		fromClient(e, "/short", client, wrong)
+	}
+	if rec := fromClient(e, "/short", client, wrong); rec.Code != http.StatusTooManyRequests {
+		t.Errorf("sixth wrong-key /short = %d, want 429", rec.Code)
+	}
+}
+
 // /s/:code spent through AllowKey (MCP) counts for REST too: the /64 client bucket and the global breaker.
 func TestResolveBudgetsAreSharedWithAllowKey(t *testing.T) {
 	t.Parallel()

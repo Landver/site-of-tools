@@ -64,7 +64,10 @@ func Register(e *echo.Echo, svc *Service, trace *Tracer, short *Shortener, base 
 	h := &handler{svc: svc, trace: trace, short: short, base: base, lim: lim}
 
 	pure := platform.RateLimit(lim.Pure, nil, platform.TooMany)
-	keyed := platform.RateLimit(lim.Short, nil, platform.TooMany)
+	// The owner's key skips the budget (a fleet logs through one key); wrong or missing keys still pay it.
+	keyed := platform.RateLimit(lim.Short, func(c *echo.Context) bool {
+		return h.short.Authorized(c.Request().Header.Get("X-Api-Key"))
+	}, platform.TooMany)
 
 	e.GET("/", h.inspect, pure)
 	e.GET("/clean", h.clean, pure)

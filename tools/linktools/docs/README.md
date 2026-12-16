@@ -112,7 +112,8 @@ becomes a phishing relay, and blocklists ban the whole domain, not the path.
 - `created_ip` is for abuse handling only; it is not in the JSON or the page.
 
 **Rate limits**: `NewLimits` in `handler.go`. Pure routes are generous, routes
-that dial out or touch the short-link store are strict. Limits key IPv6 on the
+that dial out or touch the short-link store are strict, except a `/short`
+request carrying the owner's key, which is never limited. Limits key IPv6 on the
 /64 (`RateLimitKey`), since one client holds 2^64 addresses.
 
 **Privacy of input**: URLs are parsed, not fetched, but they still pass through
