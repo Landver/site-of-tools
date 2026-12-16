@@ -209,6 +209,14 @@
     @apply inline-flex items-center gap-1 rounded border border-line bg-surface px-2.5 py-1 text-xs font-mono font-medium text-strong transition hover:border-brand hover:text-brand-ink;
   }
 
+  /* Home facts: flat on purpose, so they never read as clickable tool cards. */
+  .fact {
+    @apply inline-flex items-center gap-2 rounded-full bg-line/60 px-3 py-1;
+  }
+  .fact-dot {
+    @apply size-1.5 rounded-full;
+  }
+
   /* Telemetry strip & cards for instant 0.2s diagnostic assessment. */
   .telemetry-strip {
     @apply grid grid-cols-2 gap-3 md:grid-cols-4 mb-4;
